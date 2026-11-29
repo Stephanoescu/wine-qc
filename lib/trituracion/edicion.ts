@@ -81,7 +81,11 @@ export function camposRegistro(r: RegistroTrituracion): Map<string, string> {
     }
   }
 
-  r.entrega.entregas.forEach((e, k) => put(`Entrega ${k + 1}`, `Tanda ${e.tanda} · ${e.grupo} · ${e.kg} kg · ${e.hora} · ${e.destino}`));
+  r.entrega.entregas.forEach((e, k) => put(
+      `Entrega ${k + 1}`,
+      `Tanda ${e.tanda} · ${e.grupo} · ${e.kg} kg · ${e.hora} · ${e.destino}${e.tanqueId ? ` · ${e.litros ?? "—"} L (${e.fuenteVolumen ?? "—"})` : ""}`,
+    ),
+  );
   put("Disposición de porciones examinadas y pruebas", `${r.entrega.disposicionPorciones.texto} · ${firmaTxt(r.entrega.disposicionPorciones.firma)}`);
   put("Limpieza · responsable", firmaTxt(r.entrega.limpieza.responsable));
   put("Limpieza · hora", r.entrega.limpieza.hora);

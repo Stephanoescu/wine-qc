@@ -1,12 +1,17 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { PackageCheck, Plus, ShieldAlert, Sparkles, Stamp, Trash2 } from "lucide-react";
 import { DECIMALES } from "@/lib/config/recepcion";
 import { SECUENCIA_TRITURACION } from "@/lib/config/trituracion";
 import { CHECK_ACT10, CHECK_LIMPIEZA, NOTA_DISPOSICION_PORCIONES, NOTA_LIMPIEZA } from "@/lib/config/trituracion-textos";
 import { horaLocalAhora, nuevoId } from "@/lib/recepcion/borrador";
 import { formatear } from "@/lib/recepcion/validacion";
+import { getElemento } from "@/lib/catalogos/almacen";
+import { litros } from "@/lib/catalogos/reglas";
+import { getMovimientos } from "@/lib/movimientos/almacen";
+import { contenidoTanque, litrosLibres } from "@/lib/movimientos/contenido";
+import { SelectorTanque } from "@/components/catalogos/Selectores";
 import { calcularBalance } from "@/lib/trituracion/balance";
 import { estadoDeCierre, salidasEntregables } from "@/lib/trituracion/cierre";
 import { NOMBRE_FRACCION } from "@/lib/trituracion/registro";
@@ -30,6 +35,23 @@ export function Paso6Entrega({ r, onToggle, cambiar }: { r: RegistroTrituracion;
     SECUENCIA_TRITURACION.flatMap((g) => (t.proceso[g]?.retenciones ?? []).map((rt) => ({ tanda: t.numero, grupo: g, rt }))),
   );
   const e = r.entrega;
+  // Filas en «Otro destino» todavía sin texto (para mostrar el campo).
+  const [otros, setOtros] = useState<Set<string>>(() => new Set());
+  const movimientos = getMovimientos();
+
+  /** Aviso (no bloquea) si lo entregado supera los litros libres del tanque. */
+  function avisoCapacidad(tanqueId: string, entregaId: string): string | null {
+    const t = getElemento("tanques", tanqueId);
+    if (!t) return "El tanque ya no está en el catálogo.";
+    const propios = movimientos.filter((m) => !(m.origen.modulo === "trituracion" && m.origen.operacionId === r.id));
+    const libres = litrosLibres(t, contenidoTanque(t.id, propios).litros);
+    if (libres === null) return `${t.codigo}: el límite real de trabajo no está acreditado en el catálogo.`;
+    const pedidos = e.entregas.filter((x) => x.tanqueId === tanqueId).reduce((s2, x) => s2 + (litros(x.litros ?? "") ?? 0), 0);
+    if (pedidos > libres + 1e-9 && e.entregas.some((x) => x.id === entregaId && litros(x.litros ?? "") !== null)) {
+      return `${t.codigo}: las entregas (${formatear(pedidos, 0, 0)} L) superan los litros libres (${formatear(libres, 0, 0)} L). Se registra igual; informe a Producción/Planta.`;
+    }
+    return null;
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -56,29 +78,65 @@ export function Paso6Entrega({ r, onToggle, cambiar }: { r: RegistroTrituracion;
                   <Aviso tono="alerta" titulo="Sin salida autorizada: lo retenido sin disposición favorable no se entrega." />
                 ) : (
                   <>
-                    {filas.map((f) => (
-                      <div key={f.id} className="grid grid-cols-2 sm:grid-cols-[8rem_7rem_minmax(0,1fr)_2rem] gap-2 items-end">
-                        <FormField label="Cantidad (kg)" required>
-                          <NumeroInput compacto value={f.kg} onChange={(v) => setFila(f.id, { kg: v })} />
-                        </FormField>
-                        <FormField label="Hora" required>
-                          <StyledInput type="time" value={f.hora} onChange={(ev) => setFila(f.id, { hora: ev.target.value })} className="px-2! py-2!" />
-                        </FormField>
-                        <div className="col-span-2 sm:col-span-1">
-                          <FormField label="Destino" required>
-                            <StyledInput value={f.destino} onChange={(ev) => setFila(f.id, { destino: ev.target.value })} placeholder="Ej.: Tanque T-07 (maceración)" className="py-2!" />
-                          </FormField>
+                    {filas.map((f) => {
+                      const otro = !f.tanqueId && (f.destino.trim() !== "" || otros.has(f.id));
+                      const aviso = f.tanqueId ? avisoCapacidad(f.tanqueId, f.id) : null;
+                      return (
+                        <div key={f.id} className="flex flex-col gap-2 rounded-lg bg-slate-50/60 p-2">
+                          <div className="grid grid-cols-2 sm:grid-cols-[8rem_7rem_minmax(0,1fr)_2rem] gap-2 items-end">
+                            <FormField label="Cantidad (kg)" required>
+                              <NumeroInput compacto value={f.kg} onChange={(v) => setFila(f.id, { kg: v })} />
+                            </FormField>
+                            <FormField label="Hora" required>
+                              <StyledInput type="time" value={f.hora} onChange={(ev) => setFila(f.id, { hora: ev.target.value })} className="px-2! py-2!" />
+                            </FormField>
+                            <div className="col-span-2 sm:col-span-1">
+                              <FormField label="Destino" required>
+                                <SelectorTanque
+                                  valor={f.tanqueId}
+                                  otro={otro}
+                                  permitirOtro
+                                  etiqueta="Tanque de destino"
+                                  onCambiar={(t, esOtro) => {
+                                    setOtros((o) => {
+                                      const n = new Set(o);
+                                      if (esOtro) n.add(f.id);
+                                      else n.delete(f.id);
+                                      return n;
+                                    });
+                                    setFila(f.id, t ? { tanqueId: t.id, destino: t.codigo } : { tanqueId: undefined, destino: esOtro ? f.destino : "", litros: undefined, fuenteVolumen: undefined });
+                                  }}
+                                />
+                              </FormField>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setEntrega((x) => ({ ...x, entregas: x.entregas.filter((y) => y.id !== f.id) }))}
+                              className="p-2 rounded-lg text-slate-400 hover:text-red-600"
+                              aria-label="Quitar entrega"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                          {otro && (
+                            <FormField label="Otro destino (texto)" required ayuda="No genera movimiento de tanque">
+                              <StyledInput value={f.destino} onChange={(ev) => setFila(f.id, { destino: ev.target.value })} placeholder="Ej.: Tanque externo" className="py-2!" />
+                            </FormField>
+                          )}
+                          {f.tanqueId && (
+                            <div className="grid grid-cols-1 sm:grid-cols-[10rem_minmax(0,1fr)] gap-2">
+                              <FormField label="Litros entregados (L)" required ayuda="Medidos o declarados; no se calculan desde los kg">
+                                <NumeroInput compacto unidad="L" value={f.litros ?? ""} onChange={(v) => setFila(f.id, { litros: v })} />
+                              </FormField>
+                              <FormField label="Fuente del volumen" required>
+                                <StyledInput value={f.fuenteVolumen ?? ""} onChange={(ev) => setFila(f.id, { fuenteVolumen: ev.target.value })} placeholder="Ej.: regla del tanque, contador de litros" className="py-2!" />
+                              </FormField>
+                            </div>
+                          )}
+                          {aviso && <Aviso tono="alerta" titulo={aviso} />}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setEntrega((x) => ({ ...x, entregas: x.entregas.filter((y) => y.id !== f.id) }))}
-                          className="p-2 rounded-lg text-slate-400 hover:text-red-600"
-                          aria-label="Quitar entrega"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
+                      );
+                    })}
                     {s.entregado > s.entregable + 1e-9 && (
                       <Aviso tono="error" titulo={`Lo entregado supera la salida autorizada (${kg(s.entregable)})`} />
                     )}

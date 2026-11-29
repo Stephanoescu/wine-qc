@@ -1,5 +1,6 @@
 "use client";
 
+import { CLAVES_MODELO, NOMBRE_DATO_MODELO } from "@/lib/modelo/respaldo-modelo";
 import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
 import { SelectorUsuario } from "@/components/demo/SelectorUsuario";
 import React, { useRef, useState } from "react";
@@ -399,6 +400,7 @@ function filasPlan(p: PlanCompleto) {
     { nombre: "Versiones de la tabla de gaps", ...p.versiones },
     { nombre: "Comprobaciones (Registro D)", ...p.comprobaciones },
     { nombre: "Usuarios de demostración", ...p.usuarios },
+    ...CLAVES_MODELO.map((k) => ({ nombre: NOMBRE_DATO_MODELO[k], ...p.modelo[k] })),
   ].map((f) => ({ nombre: f.nombre, nuevos: f.nuevos.length, actualizados: f.actualizados.length, sinCambios: f.sinCambios }));
 }
 

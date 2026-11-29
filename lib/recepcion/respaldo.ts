@@ -5,6 +5,7 @@
 // Se importan también los respaldos de la versión 1 (solo lotes).
 // Sirve también para pasar los datos de un dispositivo a otro.
 // ============================================================
+import { CLAVES_MODELO, aplicarModelo, archivosDeModelo, datosModelo, leerModelo, planificarModelo, type DatosModelo, type PlanModelo } from "@/lib/modelo/respaldo-modelo";
 import { esUsuario, getUsuarios, reemplazarUsuarios, type UsuarioDemo } from "@/lib/demo/usuarios";
 import {
   fotosDelLote,
@@ -24,7 +25,7 @@ import { fotosDelRegistro } from "@/lib/trituracion/edicion";
 import type { ComprobacionInicial, RegistroTrituracion, VersionTablaGaps } from "@/lib/trituracion/tipos";
 
 export const FORMATO_RESPALDO = "wine-qc-respaldo";
-export const VERSION_RESPALDO = 3;
+export const VERSION_RESPALDO = 4;
 
 export interface Respaldo {
   formato: typeof FORMATO_RESPALDO;
@@ -41,6 +42,8 @@ export interface Respaldo {
   comprobaciones?: ComprobacionInicial[];
   /** Desde la versión 3: usuarios de demostración del modelo (opcional). */
   usuarios?: UsuarioDemo[];
+  /** Desde la versión 4: catálogos, movimientos, incidencias, relevos y perfiles. */
+  modelo?: Partial<DatosModelo>;
 }
 
 /** Respaldo parcial: solo los lotes y/o registros indicados (sin configuración ni bitácora). */
@@ -69,9 +72,11 @@ export async function crearRespaldo(
   const completo = !alcance;
   const lotes = alcance ? (alcance.lotes ?? []) : getLotes();
   const trituraciones = alcance ? (alcance.trituraciones ?? []) : getRegistros();
+  const modelo = completo ? datosModelo() : undefined;
   const ids = [
     ...lotes.flatMap((l) => (esLegacy(l) ? [] : fotosDelLote(l))),
     ...trituraciones.flatMap((r) => fotosDelRegistro(r)),
+    ...(modelo ? archivosDeModelo(modelo) : []),
   ];
   const fotos: Record<string, string> = {};
   let fotosFaltantes = 0;
@@ -93,7 +98,7 @@ export async function crearRespaldo(
       fotos,
       trituraciones,
       ...(completo
-        ? { eliminaciones: getEliminaciones(), gapsVersiones: getVersiones(), comprobaciones: getComprobaciones(), usuarios: getUsuarios() }
+        ? { eliminaciones: getEliminaciones(), gapsVersiones: getVersiones(), comprobaciones: getComprobaciones(), usuarios: getUsuarios(), modelo }
         : {}),
     },
     fotosFaltantes,
@@ -162,7 +167,8 @@ export function analizarRespaldo(texto: string): Respaldo {
   const fotos: Record<string, string> = {};
   if (d.fotos && typeof d.fotos === "object") {
     for (const [id, url] of Object.entries(d.fotos)) {
-      if (typeof url === "string" && url.startsWith("data:image/")) fotos[id] = url;
+      // Fotos (imágenes) y adjuntos PDF.
+      if (typeof url === "string" && (url.startsWith("data:image/") || url.startsWith("data:application/pdf"))) fotos[id] = url;
     }
   }
   const eliminaciones = Array.isArray(d.eliminaciones)
@@ -176,6 +182,7 @@ export function analizarRespaldo(texto: string): Respaldo {
   const gapsVersiones = lista(d.gapsVersiones, (y): y is VersionTablaGaps => tieneId(y) && typeof (y as { version?: unknown }).version === "number");
   const comprobaciones = lista(d.comprobaciones, (y): y is ComprobacionInicial => tieneId(y) && typeof (y as { grupo?: unknown }).grupo === "string");
   const usuarios = lista(d.usuarios, esUsuario);
+  const modelo = leerModelo(d.modelo);
   return {
     formato: FORMATO_RESPALDO,
     version: d.version,
@@ -187,6 +194,7 @@ export function analizarRespaldo(texto: string): Respaldo {
     gapsVersiones,
     comprobaciones,
     usuarios,
+    modelo,
   };
 }
 
@@ -273,6 +281,8 @@ export interface PlanCompleto {
   comprobaciones: PlanGenerico<ComprobacionInicial>;
   /** Usuarios de demostración: los del respaldo reemplazan a los del mismo id. */
   usuarios: PlanGenerico<UsuarioDemo>;
+  /** Catálogos, movimientos, incidencias, relevos y perfiles (v4). */
+  modelo: PlanModelo;
 }
 
 export interface DatosActuales {
@@ -281,10 +291,11 @@ export interface DatosActuales {
   versiones: VersionTablaGaps[];
   comprobaciones: ComprobacionInicial[];
   usuarios?: UsuarioDemo[];
+  modelo?: DatosModelo;
 }
 
 export function datosActuales(): DatosActuales {
-  return { lotes: getLotes(), trituraciones: getRegistros(), versiones: getVersiones(), comprobaciones: getComprobaciones(), usuarios: getUsuarios() };
+  return { lotes: getLotes(), trituraciones: getRegistros(), versiones: getVersiones(), comprobaciones: getComprobaciones(), usuarios: getUsuarios(), modelo: datosModelo() };
 }
 
 /** Usuarios de demostración: los del respaldo reemplazan a los del mismo id; si el resultado no tiene un Administrador activo, se dejan los actuales. */
@@ -331,6 +342,7 @@ export function planificarImportacionCompleta(respaldo: Respaldo, actuales: Dato
     versiones: fusionar(actuales.versiones, respaldo.gapsVersiones ?? [], () => ""),
     comprobaciones: fusionar(actuales.comprobaciones, respaldo.comprobaciones ?? [], (c) => c.updatedAt ?? ""),
     usuarios: fusionarUsuarios(actuales.usuarios ?? [], respaldo.usuarios ?? []),
+    modelo: planificarModelo(actuales.modelo ?? datosModelo(), respaldo.modelo ?? {}),
   };
 }
 
@@ -343,6 +355,9 @@ export async function aplicarImportacion(
   const ids = [
     ...[...plan.lotes.nuevos, ...plan.lotes.actualizados].flatMap((l) => (esLegacy(l) ? [] : fotosDelLote(l))),
     ...[...plan.trituraciones.nuevos, ...plan.trituraciones.actualizados].flatMap((r) => fotosDelRegistro(r)),
+    ...archivosDeModelo(
+      Object.fromEntries(CLAVES_MODELO.map((k) => [k, [...plan.modelo[k].nuevos, ...plan.modelo[k].actualizados]])) as Partial<DatosModelo>,
+    ),
   ];
   for (const id of ids) {
     const url = respaldo.fotos[id];
@@ -360,6 +375,7 @@ export async function aplicarImportacion(
     reemplazarVersiones(plan.versiones.resultado),
     reemplazarComprobaciones(plan.comprobaciones.resultado),
     ...(plan.usuarios.nuevos.length + plan.usuarios.actualizados.length > 0 ? [reemplazarUsuarios(plan.usuarios.resultado)] : []),
+    aplicarModelo(plan.modelo),
   ]) {
     if (!r.ok) return r;
   }

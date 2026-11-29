@@ -1,5 +1,7 @@
 "use client";
 
+import { sincronizarMovimientosTrituracion } from "@/lib/movimientos/trituracion";
+import { usuarioRegistro } from "@/lib/demo/usuarios";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -111,9 +113,12 @@ export function AsistenteTrituracion({ inicial, editar = false }: { inicial: Reg
   function cerrar() {
     if (!confirm("¿Cerrar la operación? El registro quedará cerrado y se abrirá su informe.")) return;
     try {
-      const cerrado = cerrarRegistro(r, new Date().toISOString());
+      const ahora = new Date().toISOString();
+      const cerrado = cerrarRegistro(r, ahora);
       const g = saveRegistro(cerrado);
       if (!g.ok) return setError(g.error);
+      // Entregas a tanques del catálogo → movimientos de entrada (sin duplicar).
+      sincronizarMovimientosTrituracion(cerrado, usuarioRegistro(), ahora, "Cierre del registro de Trituración");
       setTerminado(true);
       router.push(`/trituracion/${encodeURIComponent(r.id)}?cerrado=1`);
     } catch (e) {
@@ -128,6 +133,7 @@ export function AsistenteTrituracion({ inicial, editar = false }: { inicial: Reg
       const nuevo = aplicarEdicionRegistro(inicial, sellarFirmas(r, ahora), { por: firma.por, rol: firma.rol, motivo: firma.motivo }, ahora);
       const g = saveRegistro(nuevo);
       if (!g.ok) return setError(g.error);
+      sincronizarMovimientosTrituracion(nuevo, usuarioRegistro(), ahora, `Edición del informe de Trituración: ${firma.motivo.trim()}`);
       const quedan = new Set(fotosDelRegistro(nuevo));
       const quitadas = fotosDelRegistro(inicial).filter((f) => !quedan.has(f));
       if (quitadas.length) borrarFotos(quitadas).catch(() => {});

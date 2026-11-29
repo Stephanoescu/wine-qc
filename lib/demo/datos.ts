@@ -27,6 +27,7 @@ import type { BorradorLote, EstadoLote, LoteV2 } from "@/lib/recepcion/tipos";
 import { aprobarVersion, getVersiones } from "@/lib/trituracion/config-gaps";
 import type { FirmaRol, VersionTablaGaps } from "@/lib/trituracion/tipos";
 import { USUARIOS_POR_DEFECTO, getUsuarios, reemplazarUsuarios, type UsuarioDemo } from "./usuarios";
+import { catalogosDemo, trituracionDemo } from "./datos-fase1";
 
 export const MARCA_DEMO = "DEMO — valores ficticios";
 
@@ -117,6 +118,8 @@ function loteDemo(o: OpcionesLote, estado: EstadoLote, firma: { usuarioId: strin
 export interface ResumenDemo {
   lotes: number;
   tablaGaps: "creada" | "ya_estaba" | "omitida";
+  /** Trituración DEMO-004 entregada a T-01 (con su movimiento). */
+  trituracion: "creada" | "ya_estaba" | string;
 }
 
 /**
@@ -124,6 +127,8 @@ export interface ResumenDemo {
  * - DEMO-001: LIBERADO con «Autorizado por» firmado, listo para triturar;
  * - DEMO-002: RETENIDO (una tara y la acidez pendientes);
  * - DEMO-003: RECHAZADO con la confirmación de Enología;
+ * - DEMO-004: LIBERADO y ya triturado, entregado a T-01 con sus litros;
+ * - catálogos DEMO: tanques T-01 a T-05, equipos, instrumentos, producto y campaña;
  * - tabla de gaps aprobada «DEMO — valores ficticios» (solo si no hay otra tabla).
  */
 export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & { resumen?: ResumenDemo } {
@@ -155,6 +160,12 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
       { usuarioId: "demo-enologia", rol: "Enología", destino: "DEMO — Devolución al proveedor", motivo: "DEMO — Ejemplo de rechazo por materia extraña peligrosa" },
       ahora,
     ),
+    loteDemo(
+      { codigo: "DEMO-004", jabas: 30, lleno: "22,5", tara: "1,5", brix: ["22", "22,2", "22,4"], ph: ["3,28", "3,30"], acidez: "7,0" },
+      "LIBERADO",
+      { usuarioId: "demo-calidad", rol: "Calidad", destino: "DEMO — Trituración" },
+      ahora,
+    ),
   ];
   for (const l of lotes) {
     const r = saveLote(l);
@@ -182,7 +193,12 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
     if (!r.ok) return r;
     tablaGaps = "creada";
   }
-  return { ok: true, resumen: { lotes: lotes.length, tablaGaps } };
+  // Fase 1: catálogos y un lote ya triturado y entregado a T-01 (con litros).
+  const cat = catalogosDemo(ahora);
+  if (!cat.ok) return cat;
+  const trit = trituracionDemo(lotes[3], ahora);
+  const trituracion = trit.ok ? (trit.creado ? "creada" : "ya_estaba") : trit.error;
+  return { ok: true, resumen: { lotes: lotes.length, tablaGaps, trituracion } };
 }
 
 /** Cantidad de lotes de demostración guardados. */

@@ -49,6 +49,12 @@ export type TipoFirma = keyof typeof FIRMAS;
 export const ACCIONES = {
   administrar: ["Administrador"],
   aprobarGaps: FIRMAS.gapsAprobacion.roles,
+  // Catálogos (Fase 1)
+  editarTanques: PRODUCCION,
+  editarEquipos: ["Producción/Planta", "Mantenimiento"],
+  editarInstrumentos: ["Mantenimiento", "Laboratorio", "Calidad"],
+  editarProductos: CALIDAD_ENOLOGIA,
+  ajustarContenido: ["Producción/Planta", "Calidad"],
 } as const satisfies Record<string, readonly RolUsuario[]>;
 
 /** Roles del usuario que valen para una firma. */

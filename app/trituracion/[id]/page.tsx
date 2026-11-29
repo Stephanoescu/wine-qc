@@ -1,5 +1,7 @@
 "use client";
 
+import { anularMovimientosDeRegistro } from "@/lib/movimientos/trituracion";
+import { usuarioRegistro } from "@/lib/demo/usuarios";
 import React, { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -130,7 +132,11 @@ function Informe({ id, cerrado, editado }: { id: string; cerrado: boolean; edita
           queSeBorra="el registro de trituración y sus fotos (el lote de Recepción no se modifica)"
           etiquetaExportar="Exportar este registro (JSON)"
           exportar={() => descargarRespaldo({ trituraciones: [r] }).then(() => undefined)}
-          eliminar={(motivo, ahora) => deleteRegistro(r.id, motivo, ahora)}
+          eliminar={(motivo, ahora) => {
+            const res = deleteRegistro(r.id, motivo, ahora);
+            if (res.ok) anularMovimientosDeRegistro(r.id, usuarioRegistro(), ahora, `Registro de Trituración eliminado: ${motivo.trim()}`);
+            return res;
+          }}
           onCancelar={() => setEliminando(false)}
           onEliminado={() => router.push("/trituracion")}
         />

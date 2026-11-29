@@ -395,7 +395,14 @@ export function InformeTrituracion({
                       </td>
                       <td className="py-1.5 pr-3 text-right font-mono">{e.kg} kg</td>
                       <td className="py-1.5 pr-3 font-mono">{e.hora}</td>
-                      <td className="py-1.5">{e.destino}</td>
+                      <td className="py-1.5">
+                        {e.destino}
+                        {e.tanqueId && (
+                          <span className="block text-xs font-medium text-slate-500">
+                            {e.litros} L · {e.fuenteVolumen}
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

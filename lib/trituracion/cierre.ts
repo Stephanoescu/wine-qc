@@ -5,6 +5,7 @@ import { LIMITES_TRITURACION, SECUENCIA_TRITURACION, type Grupo } from "@/lib/co
 import { CHECK_ACT10, CHECK_LIMPIEZA } from "@/lib/config/trituracion-textos";
 import type { EstadoPaso } from "@/lib/recepcion/pasos";
 import { formatear, redondear, validarNumero } from "@/lib/recepcion/validacion";
+import { LIMITES_LITROS } from "@/lib/catalogos/reglas";
 import { sellarFirmas } from "./firmas";
 import { estadoPasoT1, estadoPasoT2, estadoPasoT3, estadoPasoT4, estadoPasoT5 } from "./pasos";
 import { evaluarProceso } from "./proceso";
@@ -83,6 +84,12 @@ export function estadoPasoT6(r: RegistroTrituracion): EstadoPaso {
       break;
     }
   }
+  // Destino del catálogo: los litros se miden o declaran (no se calculan desde kg).
+  r.entrega.entregas.forEach((e, i) => {
+    if (!e.tanqueId) return;
+    if (validarNumero(e.litros ?? "", LIMITES_LITROS).valor === null) f.push(`Entrega ${i + 1}: indique los litros entregados (L)`);
+    if (!(e.fuenteVolumen ?? "").trim()) f.push(`Entrega ${i + 1}: indique la fuente del volumen`);
+  });
 
   const d = r.entrega.disposicionPorciones;
   if (!d.texto.trim() || !d.firma.nombre.trim()) f.push("Registre la disposición de Calidad o Enología de las porciones examinadas y las pruebas");

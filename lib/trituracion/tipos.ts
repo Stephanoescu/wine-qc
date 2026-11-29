@@ -199,12 +199,21 @@ export interface Entrega {
   grupo: Grupo;
   kg: string;
   hora: string;
+  /** Texto del destino (registros anteriores) o código del tanque del catálogo. */
   destino: string;
+  /** Tanque del catálogo (v3): la entrega genera su movimiento de entrada al cerrar. */
+  tanqueId?: string;
+  /** Litros entregados (obligatorios con un tanque del catálogo; no se calculan desde kg). */
+  litros?: string;
+  /** De dónde sale el volumen (regla del tanque, contador…). */
+  fuenteVolumen?: string;
 }
 
 export interface RegistroTrituracion {
   version: 1;
   id: string;
+  /** Dato de demostración (modelo). */
+  demo?: boolean;
   loteId: string;
   /** Código original del lote (no cambia en Trituración). */
   codigoLote: string;

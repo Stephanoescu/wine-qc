@@ -99,6 +99,12 @@ export function getActuando(): Actuando | null {
   return { usuario, rol };
 }
 
+/** Quién registra un hecho (movimientos, catálogos…): el usuario y rol activos. */
+export function usuarioRegistro(): { id?: string; nombre: string; rol: RolUsuario | "" } {
+  const a = getActuando();
+  return a ? { id: a.usuario.id, nombre: a.usuario.nombre, rol: a.rol } : { nombre: "—", rol: "" };
+}
+
 export function actuarComo(usuarioId: string, rol?: RolUsuario): void {
   const u = getUsuarios().find((x) => x.id === usuarioId && x.activo);
   if (!u) return;

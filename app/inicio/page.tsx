@@ -11,6 +11,7 @@ import {
   Cog,
   FlaskConical,
   Hourglass,
+  Settings2,
   ShieldCheck,
 } from "lucide-react";
 
@@ -163,38 +164,44 @@ export default function InicioPage() {
           />
           <ProcedimientoCard
             href="#"
-            icon={ArrowRightLeft}
-            title="Etapa Trasiego"
-            description="Control y registro de movimientos de vino entre depósitos."
+            icon={Hourglass}
+            title="Maceración"
+            description="Contacto pelicular controlado: perfil aprobado, reloj desde el primer contacto, alertas, controles y separación."
             disabled
           />
           <ProcedimientoCard
             href="#"
             icon={FlaskConical}
-            title="Dosificación de Correctores de Acidez"
-            description="Ajustes y adiciones enológicas para la corrección del mosto."
+            title="Dosificación de correctores de acidez"
+            description="Análisis, decisión de Enología, ensayo por incrementos, orden autorizada, pesaje, incorporación y control posterior."
             disabled
           />
           <ProcedimientoCard
             href="#"
-            icon={Hourglass}
-            title="Proceso Maceración (Horas)"
-            description="Control de tiempos y temperatura durante el contacto pelicular."
+            icon={ArrowRightLeft}
+            title="Trasiegos"
+            description="Transferencia entre tanques con equipos limpios y verificados, control del aire y lecturas del contador."
             disabled
           />
         </div>
 
-        {/* Administración del modelo */}
-        <Link
-          href="/administracion"
-          className="mt-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm hover:border-gold"
-        >
-          <ShieldCheck className="w-5 h-5 text-marine shrink-0" />
-          <span className="flex-1 text-sm font-medium text-slate-600">
-            <strong className="text-marine">Administración</strong> · usuarios de demostración, roles y datos DEMO para presentar el modelo
-          </span>
-          <ArrowRight className="w-4 h-4 text-marine" />
-        </Link>
+        {/* Configuración y Administración del modelo */}
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <Link href="/configuracion" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm hover:border-gold">
+            <Settings2 className="w-5 h-5 text-marine shrink-0" />
+            <span className="flex-1 text-sm font-medium text-slate-600">
+              <strong className="text-marine">Configuración</strong> · tanques, equipos, instrumentos, productos, campañas y perfiles (editar según el rol)
+            </span>
+            <ArrowRight className="w-4 h-4 text-marine" />
+          </Link>
+          <Link href="/administracion" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm hover:border-gold">
+            <ShieldCheck className="w-5 h-5 text-marine shrink-0" />
+            <span className="flex-1 text-sm font-medium text-slate-600">
+              <strong className="text-marine">Administración</strong> · usuarios de demostración, roles y datos DEMO para presentar el modelo
+            </span>
+            <ArrowRight className="w-4 h-4 text-marine" />
+          </Link>
+        </div>
 
         {/* Stats footer */}
         <div className="mt-12 flex flex-wrap gap-0 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
