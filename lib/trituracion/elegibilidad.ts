@@ -13,7 +13,7 @@ export function elegibilidad(l: LoteAlmacenado): Elegibilidad {
   if (esLegacy(l)) return { ok: false, motivo: "Formato anterior: sin peso disponible" };
   if (l.estado !== "LIBERADO") return { ok: false, motivo: l.estado };
   if (!l.disposicion || !l.disposicion.nombre.trim() || !l.disposicion.destino.trim()) {
-    return { ok: false, motivo: "Sin disposición firmada" };
+    return { ok: false, motivo: l.disposicion?.pendiente ? "Firma «Autorizado por» pendiente" : "Sin disposición firmada" };
   }
   if (!l.pesoDisponible || l.pesoDisponible.provisional) {
     return { ok: false, motivo: "Peso disponible provisional (tara pendiente)" };

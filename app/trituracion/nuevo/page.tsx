@@ -16,7 +16,7 @@ import { elegibilidad } from "@/lib/trituracion/elegibilidad";
 import { crearRegistro } from "@/lib/trituracion/registro";
 import { enlaceRegistro } from "@/lib/trituracion/rutas";
 import type { RegistroTrituracion } from "@/lib/trituracion/tipos";
-import { useEsCliente } from "@/lib/use-es-cliente";
+import { useDatos } from "@/lib/use-datos";
 import { Aviso, SectionCard } from "@/components/recepcion/WizardUI";
 import { EncabezadoPagina } from "@/components/comun/EncabezadoPagina";
 import { EstadoBadge } from "@/components/lote/EstadoBadge";
@@ -24,12 +24,12 @@ import { fechaCorta } from "@/components/lote/InformeLote";
 
 export default function NuevoRegistroTrituracionPage({ searchParams }: { searchParams: Promise<{ lote?: string }> }) {
   const { lote } = use(searchParams);
-  const esCliente = useEsCliente();
+  const datos = useDatos();
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <EncabezadoPagina volverHref="/trituracion" volverTexto="Trituración" titulo={`${TITULO_MODULO} · nuevo registro`} ancho="max-w-3xl" />
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
-        {esCliente ? <Selector inicial={lote ?? null} /> : <p className="text-marine font-bold text-center py-20">Cargando...</p>}
+        {datos.listo ? <Selector key={datos.version} inicial={lote ?? null} /> : <p className="text-marine font-bold text-center py-20">Cargando...</p>}
       </main>
     </div>
   );
@@ -92,7 +92,7 @@ function Selector({ inicial }: { inicial: string | null }) {
             />
           </label>
           {lotes.length === 0 ? (
-            <p className="text-sm font-medium text-slate-500 text-center py-6">No hay lotes de Recepción en este dispositivo.</p>
+            <p className="text-sm font-medium text-slate-500 text-center py-6">Aún no hay lotes de Recepción.</p>
           ) : (
             <ul role="radiogroup" aria-label="Lotes de Recepción" className="flex flex-col divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
               {lotes.map((l) => (

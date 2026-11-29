@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisosRegistro } from "@/components/sesion/AvisoPresencia";
 import React, { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,7 @@ import { descargarRespaldo } from "@/lib/recepcion/respaldo";
 import { esLegacy } from "@/lib/recepcion/tipos";
 import { deleteRegistro, getRegistro } from "@/lib/trituracion/almacen";
 import { getVersiones } from "@/lib/trituracion/config-gaps";
-import { useEsCliente } from "@/lib/use-es-cliente";
+import { useDatos } from "@/lib/use-datos";
 import { Aviso } from "@/components/recepcion/WizardUI";
 import { EncabezadoPagina } from "@/components/comun/EncabezadoPagina";
 import { DialogoEliminar } from "@/components/lote/EliminarLote";
@@ -25,7 +26,7 @@ export default function InformeTrituracionPage({
 }) {
   const { id } = use(params);
   const { cerrado, editado } = use(searchParams);
-  const esCliente = useEsCliente();
+  const datos = useDatos();
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col print:bg-white">
       <EncabezadoPagina volverHref="/trituracion" volverTexto="Trituración" titulo={`Informe · ${TITULO_MODULO}`}>
@@ -39,8 +40,8 @@ export default function InformeTrituracionPage({
         </button>
       </EncabezadoPagina>
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 print:p-0 print:max-w-none">
-        {esCliente ? (
-          <Informe id={decodeURIComponent(id)} cerrado={cerrado === "1"} editado={editado === "1"} />
+        {datos.listo ? (
+          <Informe key={datos.version} id={decodeURIComponent(id)} cerrado={cerrado === "1"} editado={editado === "1"} />
         ) : (
           <p className="text-marine font-bold text-center py-20">Cargando...</p>
         )}
@@ -65,8 +66,8 @@ function Informe({ id, cerrado, editado }: { id: string; cerrado: boolean; edita
       <div className="flex flex-col items-center gap-4 py-16 text-center">
         <p className="text-lg font-black text-marine">Registro no encontrado</p>
         <p className="text-sm font-medium text-slate-500 max-w-md">
-          Los registros se guardan en el navegador de cada dispositivo. Si lo hizo en otro equipo, exporte el respaldo allí e
-          impórtelo aquí desde Reportes.
+          El registro no existe o se eliminó. Si se hizo en otro dispositivo sin conexión, aparecerá cuando ese dispositivo se
+          sincronice.
         </p>
         <Link href="/trituracion" className="text-sm font-bold text-gold-dark hover:underline">
           ← Volver a Trituración
@@ -78,6 +79,7 @@ function Informe({ id, cerrado, editado }: { id: string; cerrado: boolean; edita
   const enCurso = r.estado === "EN_CURSO";
   return (
     <div className="flex flex-col gap-6">
+      <AvisosRegistro coleccion="trituraciones" id={r.id} />
       {cerrado && (
         <Aviso tono="ok" titulo="Operación cerrada">
           Este es el informe del registro de trituración.

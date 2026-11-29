@@ -1,5 +1,7 @@
 "use client";
 
+import { AvisosRegistro } from "@/components/sesion/AvisoPresencia";
+import { MenuSesion } from "@/components/sesion/MenuSesion";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -476,6 +478,7 @@ export function AsistenteRecepcion({ modo }: { modo: ModoAsistente }) {
           <span className="hidden sm:inline text-xs text-slate-500 font-mono font-medium flex-shrink-0 bg-slate-100 px-2.5 py-1 rounded-md">
             Paso {paso}/{TOTAL_PASOS}
           </span>
+          <MenuSesion />
         </div>
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-3 sm:pb-4">
           <WizardProgress steps={PASOS_ASISTENTE} currentStep={paso} onSeleccionarPaso={antes ? irA : undefined} />
@@ -483,6 +486,7 @@ export function AsistenteRecepcion({ modo }: { modo: ModoAsistente }) {
       </header>
 
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
+        {antes && <AvisosRegistro coleccion="lotes" id={antes.id} />}
         {antes && edicion?.trituracionVinculada && paso === 1 && (
           <Aviso tono="alerta" titulo="Este lote ya tiene un registro de Trituración vinculado">
             Los cambios no actualizan Trituración. Si cambia el peso disponible, deberá confirmar que Trituración fue

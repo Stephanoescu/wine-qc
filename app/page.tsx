@@ -42,7 +42,7 @@ export default function LandingPage() {
         <div className="flex items-center gap-4">
           <div className="h-px w-12 bg-gold/50" />
           <span className="text-xs font-semibold tracking-[0.25em] text-gold uppercase drop-shadow-md">
-            Control de Calidad · Poka-Yoke
+            VitiControl-IE · Control de Calidad
           </span>
           <div className="h-px w-12 bg-gold/50" />
         </div>
@@ -62,7 +62,7 @@ export default function LandingPage() {
 
         {/* CTA Button */}
         <Link
-          href="/inicio"
+          href="/login"
           className="group inline-flex items-center gap-3 px-8 py-4 rounded-2xl bg-gold hover:bg-gold-light border border-gold-light/50 text-white font-bold text-base transition-all duration-300 hover:scale-105 hover:shadow-[0_0_30px_rgba(156,142,101,0.4)]"
         >
           Ingresar al Sistema

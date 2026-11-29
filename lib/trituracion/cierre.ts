@@ -1,6 +1,8 @@
 // ============================================================
 // Paso 6 — Entregar el producto y cerrar la operación (actividad 10).
 // ============================================================
+import { firmada, resuelta } from "./firmas";
+import { firmasPendientesDe } from "@/lib/sync/validacion";
 import { LIMITES_TRITURACION, SECUENCIA_TRITURACION, type Grupo } from "@/lib/config/trituracion";
 import { CHECK_ACT10, CHECK_LIMPIEZA } from "@/lib/config/trituracion-textos";
 import type { EstadoPaso } from "@/lib/recepcion/pasos";
@@ -85,13 +87,16 @@ export function estadoPasoT6(r: RegistroTrituracion): EstadoPaso {
   }
 
   const d = r.entrega.disposicionPorciones;
-  if (!d.texto.trim() || !d.firma.nombre.trim()) f.push("Registre la disposición de Calidad o Enología de las porciones examinadas y las pruebas");
+  if (!d.texto.trim() || !resuelta(d.firma)) f.push("Registre la disposición de Calidad o Enología de las porciones examinadas y las pruebas");
 
   const lim = faltaLista("Cierre de limpieza", CHECK_LIMPIEZA, r.checks);
   if (lim) f.push(lim);
   const li = r.entrega.limpieza;
-  if (!li.responsable.nombre.trim() || !li.responsable.rol || !li.hora) f.push("Complete el responsable y la hora de la limpieza");
-  if (!r.entrega.cierre.nombre.trim()) f.push("Indique quién cierra la operación (Producción)");
+  if (!resuelta(li.responsable) || (firmada(li.responsable) && !li.responsable.rol) || !li.hora) f.push("Complete el responsable y la hora de la limpieza");
+  if (!firmada(r.entrega.cierre)) f.push("Indique quién cierra la operación (Producción/Planta)");
+  // Las firmas «pendientes» dejan avanzar, pero no cerrar.
+  const pend = firmasPendientesDe("trituraciones", r);
+  if (pend.length) f.push(`Firmas pendientes: ${pend.join(", ")}`);
   return { valido: f.length === 0, faltantes: [...new Set(f)] };
 }
 

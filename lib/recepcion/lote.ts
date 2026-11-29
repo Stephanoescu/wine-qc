@@ -5,7 +5,7 @@
 // Funciones puras: la fecha y el id los pasa quien llama.
 // ============================================================
 import { DECIMALES, DESCUENTOS_PESO_DISPONIBLE, LIMITES_ENTRADA, RANGOS } from "@/lib/config/recepcion";
-import { ROL_ENOLOGIA, type Rol } from "@/lib/config/roles";
+import type { Rol } from "@/lib/config/roles";
 import { CHECK_FINAL, PARAMETROS_VISUALES } from "@/lib/config/recepcion-textos";
 import { listaCorta, porcentajeSobre, temperaturaConforme, validarTaraJaba } from "./evaluacion";
 import {
@@ -22,6 +22,7 @@ import type {
   BorradorLote,
   CambioBitacora,
   EstadoLote,
+  Firma,
   JabaPesada,
   LoteV2,
   Motivo,
@@ -354,6 +355,27 @@ export function sugerirEstado(motivos: Motivo[]): EstadoLote {
 // ─────────────────────────────────────────
 export type Decision = BorradorLote["decision"];
 
+/** Identidad de una firma v3 (usuario, pendiente, comprobante y hora de la firma). */
+export interface IdentidadFirma {
+  usuarioId?: string;
+  pendiente?: boolean;
+  token?: string;
+  fecha?: string;
+}
+
+/** Datos de la firma de una decisión (paso 9 o acciones del detalle). */
+export type DatosFirma = Pick<Decision, "nombre" | "destino" | "motivo"> & { rol?: Rol | "" } & IdentidadFirma;
+
+/** Fecha de la firma (o la del guardado) y, si los hay, usuario, pendiente y comprobante. */
+export function identidadDe(d: IdentidadFirma, ahora: string): Pick<Firma, "fecha" | "usuarioId" | "pendiente" | "token"> {
+  return {
+    fecha: d.fecha || ahora,
+    ...(d.usuarioId ? { usuarioId: d.usuarioId } : {}),
+    ...(d.pendiente ? { pendiente: true } : {}),
+    ...(d.token ? { token: d.token } : {}),
+  };
+}
+
 export interface EstadoPaso9 extends EstadoPaso {
   motivos: Motivo[];
   sugerido: EstadoLote;
@@ -375,16 +397,18 @@ export function estadosPermitidos(motivos: Motivo[]): Record<EstadoLote, boolean
 /** Errores de los campos de firma según el estado. */
 export function validarFirma(
   estado: EstadoLote,
-  d: Pick<Decision, "nombre" | "destino" | "motivo"> & { rol?: Rol | "" },
+  d: DatosFirma,
 ): EstadoPaso9["errores"] {
   const e: EstadoPaso9["errores"] = {};
   const req = "Obligatorio";
+  // «Pendiente de firma» permite guardar; el lote no pasa a Trituración hasta que se firme.
+  const firmaOk = !!d.nombre.trim() || !!d.pendiente;
   if (estado === "LIBERADO") {
-    if (!d.nombre.trim()) e.nombre = req;
-    if (!d.rol) e.rol = req;
+    if (!firmaOk) e.nombre = req;
+    if (d.nombre.trim() && !d.rol) e.rol = req;
     if (!d.destino.trim()) e.destino = req;
   } else if (estado === "RECHAZADO") {
-    if (!d.nombre.trim()) e.nombre = req;
+    if (!firmaOk) e.nombre = req;
     if (!d.motivo.trim()) e.motivo = req;
     if (!d.destino.trim()) e.destino = req;
   }
@@ -432,12 +456,14 @@ export function aplicarDecision(lote: LoteV2, estado: EstadoLote, d: Decision, a
   const destino = d.destino.trim();
   const motivo = d.motivo.trim();
   const out: LoteV2 = { ...lote, estado };
-  const rol: Rol | undefined = estado === "RECHAZADO" ? ROL_ENOLOGIA : d.rol ? d.rol : undefined;
-  if (estado === "LIBERADO") out.disposicion = { nombre, rol, destino, fecha: ahora };
-  if (estado === "RECHAZADO") out.enologia = { nombre, rol, destino, motivo, fecha: ahora };
+  const rol: Rol | undefined = d.rol ? d.rol : undefined;
+  const id = identidadDe(d, ahora);
+  if (estado === "LIBERADO") out.disposicion = { nombre, rol, destino, ...id };
+  if (estado === "RECHAZADO") out.enologia = { nombre, rol, destino, motivo, ...id };
   if (estado === "RETENIDO" && nombre) {
     out.responsable = nombre;
     if (rol) out.responsableRol = rol;
+    if (d.usuarioId) out.responsableUsuarioId = d.usuarioId;
   }
   out.historial = [
     {
@@ -464,6 +490,8 @@ export function validarTara(texto: string, pesoLleno: number) {
 export interface FirmaAccion {
   nombre: string;
   rol: Rol;
+  /** Usuario de la sesión (el servidor lo asigna a historial y bitácora). */
+  usuarioId?: string;
 }
 
 const kgTxt = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${formatear(n, DECIMALES.kg)} kg`);
@@ -561,13 +589,13 @@ export function accionesDisponibles(l: LoteV2): Record<AccionEstado, { permitido
 export function cambiarEstado(
   l: LoteV2,
   accion: AccionEstado,
-  d: Pick<Decision, "nombre" | "destino" | "motivo"> & { rol?: Rol | "" },
+  d: DatosFirma,
   ahora: string,
 ): LoteV2 {
   const disp = accionesDisponibles(l)[accion];
   if (!disp.permitido) throw new Error(disp.razon ?? "Acción no permitida");
-  const rol: Rol = accion === "liberar" ? d.rol || "Producción" : ROL_ENOLOGIA;
-  const firma = { nombre: d.nombre.trim(), rol, destino: d.destino.trim(), fecha: ahora };
+  const rol: Rol | undefined = d.rol || undefined;
+  const firma: Firma = { nombre: d.nombre.trim(), rol, destino: d.destino.trim(), ...identidadDe(d, ahora) };
   const motivo = d.motivo.trim();
   // La nueva decisión firmada cierra la retención por edición posterior.
   if (l.retenidoPorEdicion) l = recalcularLote({ ...l, retenidoPorEdicion: undefined });
@@ -589,7 +617,7 @@ export function cambiarEstado(
 /** Validación de la firma de una acción del detalle. */
 export function validarFirmaAccion(
   accion: AccionEstado,
-  d: Pick<Decision, "nombre" | "destino" | "motivo"> & { rol?: Rol | "" },
+  d: DatosFirma,
 ) {
   return validarFirma(accion === "liberar" ? "LIBERADO" : "RECHAZADO", d);
 }

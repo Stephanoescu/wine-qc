@@ -1,5 +1,6 @@
 "use client";
 
+import { fechaHoraLima } from "@/lib/fecha";
 import React from "react";
 import {
   Beaker,
@@ -36,11 +37,9 @@ export function fechaCorta(f: string): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : f || "—";
 }
 
-/** Fecha y hora de un ISO (zona local). */
+/** Fecha y hora de un ISO, en la hora de la bodega (America/Lima). */
 export function fechaHora(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso || "—";
-  return d.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
+  return fechaHoraLima(iso);
 }
 
 type Conformidad = "conforme" | "no_conforme" | "pendiente";
@@ -377,14 +376,14 @@ export function InformeLote({ lote }: { lote: LoteV2 }) {
         <div className="flex flex-col gap-4">
           {lote.disposicion && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Dato etiqueta="Autorizado por" valor={conRol(lote.disposicion.nombre, lote.disposicion.rol)} />
+              <Dato etiqueta="Autorizado por" valor={lote.disposicion.pendiente ? "Pendiente de firma (Calidad o Enología)" : conRol(lote.disposicion.nombre, lote.disposicion.rol)} />
               <Dato etiqueta="Destino" valor={lote.disposicion.destino} />
               <Dato etiqueta="Fecha" valor={fechaHora(lote.disposicion.fecha)} />
             </div>
           )}
           {lote.enologia && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-100 first:pt-0 first:border-0">
-              <Dato etiqueta="Confirmado por (Enología)" valor={conRol(lote.enologia.nombre, lote.enologia.rol)} />
+              <Dato etiqueta="Confirmado por (Enología)" valor={lote.enologia.pendiente ? "Pendiente de firma (Calidad o Enología)" : conRol(lote.enologia.nombre, lote.enologia.rol)} />
               <Dato etiqueta="Destino" valor={lote.enologia.destino} />
               <Dato etiqueta="Fecha" valor={fechaHora(lote.enologia.fecha)} />
               <div className="sm:col-span-3">

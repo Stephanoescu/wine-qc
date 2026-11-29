@@ -7,10 +7,9 @@ import { DECIMALES } from "@/lib/config/recepcion";
 import { CHECK_ACT1, CHECK_CONDICION_GENERAL, NOTA_PESO_ENTRADA } from "@/lib/config/trituracion-textos";
 import type { LoteV2 } from "@/lib/recepcion/tipos";
 import { formatear } from "@/lib/recepcion/validacion";
-import { escribirFirma } from "@/lib/trituracion/firmas";
 import type { RegistroTrituracion } from "@/lib/trituracion/tipos";
 import { Aviso, Checklist, FormField, SectionCard, StyledInput } from "@/components/recepcion/WizardUI";
-import { CampoFirma } from "@/components/lote/CampoFirma";
+import { CampoFirma, aFirmaRol, deFirma } from "@/components/lote/CampoFirma";
 import { conRol } from "@/components/lote/InformeLote";
 import type { Cambiar } from "../AsistenteTrituracion";
 
@@ -87,20 +86,8 @@ export function Paso1Recibir({
               <StyledInput type="time" value={a.horaEntrega} onChange={(ev) => setA({ horaEntrega: ev.target.value })} />
             </FormField>
           </div>
-          <CampoFirma
-            etiqueta="Responsable que recibe"
-            nombre={a.recibe.nombre}
-            rol={a.recibe.rol}
-            onNombre={(nombre) => setA({ recibe: escribirFirma(a.recibe, nombre) })}
-            onRol={(rol) => setA({ recibe: escribirFirma(a.recibe, a.recibe.nombre, rol) })}
-          />
-          <CampoFirma
-            etiqueta="Entregado por"
-            nombre={a.entregadoPor.nombre}
-            rol="Recepción"
-            rolFijo="Recepción"
-            onNombre={(nombre) => setA({ entregadoPor: escribirFirma(a.entregadoPor, nombre, "Recepción") })}
-          />
+          <CampoFirma tipo="tritRecibe" valor={deFirma(a.recibe)} onCambiar={(v) => setA({ recibe: aFirmaRol(v) })} />
+          <CampoFirma tipo="tritEntregadoPor" etiqueta="Entregado por" valor={deFirma(a.entregadoPor)} onCambiar={(v) => setA({ entregadoPor: aFirmaRol(v) })} />
         </div>
       </SectionCard>
     </div>

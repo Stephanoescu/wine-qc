@@ -136,7 +136,7 @@ export function DialogoEliminar({
 
         <div className="flex flex-col gap-5 p-5">
           <p className="text-sm font-medium text-slate-700 leading-relaxed">
-            Se borrarán {queSeBorra} de este dispositivo. Esta acción no se puede deshacer.
+            Se borrarán {queSeBorra} de la base compartida, en todos los dispositivos. Esta acción no se puede deshacer.
           </p>
           {bloqueo && <Aviso tono="error" titulo="No se puede eliminar">{bloqueo}</Aviso>}
 

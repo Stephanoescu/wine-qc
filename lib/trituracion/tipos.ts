@@ -17,6 +17,12 @@ export interface FirmaRol {
   nombre: string;
   rol: Rol | "";
   fecha: string;
+  /** Cuenta que firmó (v3). Las firmas anteriores, escritas a mano, no lo tienen. */
+  usuarioId?: string;
+  /** «Pendiente de firma»: la completa después alguien con el rol indicado. */
+  pendiente?: boolean;
+  /** Comprobante de «Firmar con otra cuenta» (lo valida y quita el servidor). */
+  token?: string;
 }
 
 // ─────────────────────────────────────────
@@ -38,7 +44,10 @@ export interface VersionTablaGaps {
   filas: Record<Grupo, FilaGap>;
   equipoModelo: string;
   configuracionVersion: string;
+  /** Nombre escrito (versiones anteriores a la v3). */
   responsableComprobacion: string;
+  /** Firma del responsable de comprobación (Mantenimiento o Producción/Planta). */
+  responsableFirma?: FirmaRol;
   aprobacion: FirmaRol;
   creadaEn: string;
   /** Comprobaciones del Anexo B de las que salió esta versión. */
@@ -102,8 +111,10 @@ export interface Incidencia {
   id: string;
   hora: string;
   descripcion: string;
-  /** Mantenimiento que intervino (nombre). */
+  /** Mantenimiento que intervino (nombre escrito, registros anteriores a la v3). */
   mantenimiento: string;
+  /** Firma de Mantenimiento (v3). */
+  firmaMantenimiento?: FirmaRol;
 }
 
 export interface ControlSalida {

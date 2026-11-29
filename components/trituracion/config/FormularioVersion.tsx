@@ -4,12 +4,12 @@ import React, { useState } from "react";
 import { CheckSquare, Square } from "lucide-react";
 import { GRUPOS, type Grupo } from "@/lib/config/trituracion";
 import { DEFINICION_GRUPOS, NOTA_CAMPO_VACIO, NOTA_TABLA_GAPS } from "@/lib/config/trituracion-textos";
-import type { Rol } from "@/lib/config/roles";
 import { nuevoId } from "@/lib/recepcion/borrador";
-import { aprobarVersion, erroresVersion } from "@/lib/trituracion/config-gaps";
+import { supabaseConfigurado } from "@/lib/supabase/config";
+import { aprobarVersion, aprobarVersionServidor, erroresVersion } from "@/lib/trituracion/config-gaps";
 import type { FilaGap, VersionTablaGaps } from "@/lib/trituracion/tipos";
 import { Aviso, FormField, NumeroInput, StyledInput } from "@/components/recepcion/WizardUI";
-import { CampoFirma } from "@/components/lote/CampoFirma";
+import { CampoFirma, SIN_FIRMA, aFirmaRol, type ValorFirma } from "@/components/lote/CampoFirma";
 
 export interface PropuestaVersion {
   filas: Record<Grupo, FilaGap>;
@@ -37,18 +37,22 @@ export function FormularioVersion({
   const [filas, setFilas] = useState(propuesta.filas);
   const [equipoModelo, setEquipoModelo] = useState(propuesta.equipoModelo);
   const [configuracionVersion, setConfiguracionVersion] = useState(propuesta.configuracionVersion);
-  const [responsable, setResponsable] = useState(propuesta.responsableComprobacion);
-  const [aprueba, setAprueba] = useState("");
-  const [rol, setRol] = useState<Rol | "">("");
+  const [responsable, setResponsable] = useState<ValorFirma>(SIN_FIRMA);
+  const [aprueba, setAprueba] = useState<ValorFirma>(SIN_FIRMA);
   const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  // Mismo identificador en cada intento: un doble clic o un reintento no aprueba dos versiones.
+  const [opId] = useState(nuevoId);
+  const [id] = useState(nuevoId);
 
   const borrador = {
     id: "",
     filas,
     equipoModelo,
     configuracionVersion,
-    responsableComprobacion: responsable,
-    aprobacion: { nombre: aprueba, rol, fecha: "" },
+    responsableComprobacion: responsable.nombre,
+    responsableFirma: aFirmaRol(responsable),
+    aprobacion: aFirmaRol(aprueba),
     creadaEn: "",
     comprobacionIds: propuesta.comprobacionIds,
   };
@@ -56,11 +60,20 @@ export function FormularioVersion({
 
   const setFila = (g: Grupo, cambios: Partial<FilaGap>) => setFilas((f) => ({ ...f, [g]: { ...f[g], ...cambios } }));
 
-  function aprobar() {
-    if (errores.length) return;
+  async function aprobar() {
+    if (errores.length || enviando) return;
     if (!confirm(`¿Aprobar la versión ${numero} de la tabla estándar? Quedará vigente y no se podrá modificar.`)) return;
     const ahora = new Date().toISOString();
-    const r = aprobarVersion({ ...borrador, id: nuevoId(), creadaEn: ahora, aprobacion: { nombre: aprueba.trim(), rol, fecha: ahora } });
+    const v = {
+      ...borrador,
+      id,
+      creadaEn: ahora,
+      aprobacion: { ...borrador.aprobacion, nombre: borrador.aprobacion.nombre.trim(), fecha: borrador.aprobacion.fecha || ahora },
+    };
+    setEnviando(true);
+    setError(null);
+    const r = supabaseConfigurado() ? await aprobarVersionServidor(v, opId) : aprobarVersion(v);
+    setEnviando(false);
     if (r.ok && r.version) onAprobada(r.version);
     else if (!r.ok) setError(r.error);
   }
@@ -114,15 +127,16 @@ export function FormularioVersion({
           <StyledInput value={configuracionVersion} onChange={(e) => setConfiguracionVersion(e.target.value)} placeholder="Ej.: Configuración inicial v1" />
         </FormField>
         <div className="sm:col-span-2">
-          <FormField label="Responsable de comprobación" required>
-            <StyledInput value={responsable} onChange={(e) => setResponsable(e.target.value)} placeholder="Nombre de quien comprobó los gaps" />
-          </FormField>
+          <CampoFirma tipo="gapsResponsable" valor={responsable} onCambiar={setResponsable} />
+          {propuesta.responsableComprobacion && (
+            <p className="mt-1 text-xs font-medium text-slate-500">Según las comprobaciones: {propuesta.responsableComprobacion}</p>
+          )}
         </div>
       </div>
 
       <div className="p-4 rounded-xl border border-gold/40 bg-gold/5 flex flex-col gap-3">
         <p className="text-sm font-bold text-marine">Fecha y aprobación</p>
-        <CampoFirma etiqueta="Aprobado por" nombre={aprueba} rol={rol} onNombre={setAprueba} onRol={setRol} />
+        <CampoFirma tipo="gapsAprobacion" valor={aprueba} onCambiar={setAprueba} />
       </div>
 
       {errores.length > 0 && (
@@ -142,11 +156,11 @@ export function FormularioVersion({
         </button>
         <button
           type="button"
-          onClick={aprobar}
-          disabled={errores.length > 0}
+          onClick={() => void aprobar()}
+          disabled={errores.length > 0 || enviando}
           className="px-5 py-3 rounded-xl text-sm font-bold text-white bg-gold border border-gold-dark hover:bg-gold-dark disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed"
         >
-          Aprobar versión {numero}
+          {enviando ? "Aprobando..." : `Aprobar versión ${numero}`}
         </button>
       </div>
     </div>

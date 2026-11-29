@@ -11,7 +11,7 @@ import { calcularBalance, type Balance } from "@/lib/trituracion/balance";
 import { evaluarControl } from "@/lib/trituracion/control";
 import { ETIQUETA_ACCION, ETIQUETA_DECISION, ETIQUETA_MOMENTO, bitacoraLegible } from "@/lib/trituracion/etiquetas";
 import { evaluarProceso } from "@/lib/trituracion/proceso";
-import { NOMBRE_FRACCION } from "@/lib/trituracion/registro";
+import { NOMBRE_FRACCION, mantenimientoDe } from "@/lib/trituracion/registro";
 import type { FirmaRol, RegistroTrituracion, TipoFraccion, VersionTablaGaps } from "@/lib/trituracion/tipos";
 import { textoVersion } from "./AvisoConflictoGaps";
 import { Aviso, BadgeConformidad } from "@/components/recepcion/WizardUI";
@@ -127,7 +127,7 @@ export function InformeTrituracion({
   }
   const cambioRecepcion = pesoActualRecepcion !== null && Math.abs(pesoActualRecepcion - r.entrada.pesoDisponibleKg) > 0.0005;
 
-  const firmas: { rol: string; f: FirmaRol | { nombre: string; rol: string; fecha: string }; detalle: string }[] = [
+  const firmas: { rol: string; f: FirmaRol | { nombre: string; rol: string; fecha: string; pendiente?: boolean }; detalle: string }[] = [
     { rol: "Recibe el lote", f: r.recepcion.recibe, detalle: `Registro A · ${r.recepcion.horaEntrega}` },
     { rol: "Entrega (Recepción)", f: r.recepcion.entregadoPor, detalle: "Registro A" },
     ...r.salida.controles
@@ -144,7 +144,7 @@ export function InformeTrituracion({
     { rol: "Disposición de porciones y pruebas", f: r.entrega.disposicionPorciones.firma, detalle: r.entrega.disposicionPorciones.texto },
     { rol: "Limpieza", f: r.entrega.limpieza.responsable, detalle: r.entrega.limpieza.hora },
     { rol: "Cierra la operación", f: r.entrega.cierre, detalle: r.cerradoEn ? fechaHora(r.cerradoEn) : "" },
-  ].filter((x) => x.f.nombre.trim());
+  ].filter((x) => x.f.nombre.trim() || x.f.pendiente);
 
   return (
     <div className="flex flex-col gap-5 print:gap-3">
@@ -337,7 +337,7 @@ export function InformeTrituracion({
           {r.despalillado.incidencias.map((i) => (
             <p key={i.id} className="font-medium text-slate-700">
               <span className="font-mono text-xs text-slate-500 mr-2">{i.hora}</span>
-              Despalillado: {i.descripcion} · Mantenimiento: {i.mantenimiento}
+              Despalillado: {i.descripcion} · Mantenimiento: {mantenimientoDe(i)}
             </p>
           ))}
           {procesos.flatMap(({ t, g, p }) =>
@@ -419,8 +419,12 @@ export function InformeTrituracion({
             {firmas.map((x, i) => (
               <li key={i} className="py-2 flex flex-wrap gap-x-3 gap-y-0.5">
                 <span className="font-bold text-slate-500 w-44">{x.rol}</span>
-                <span className="font-bold text-marine">{conRol(x.f.nombre, x.f.rol || undefined)}</span>
-                <span className="font-mono text-xs text-slate-500">{x.f.fecha ? fechaHora(x.f.fecha) : "sin confirmar"}</span>
+                {x.f.nombre.trim() ? (
+                  <span className="font-bold text-marine">{conRol(x.f.nombre, x.f.rol || undefined)}</span>
+                ) : (
+                  <span className="font-bold text-amber-800">Pendiente de firma</span>
+                )}
+                {x.f.nombre.trim() && <span className="font-mono text-xs text-slate-500">{x.f.fecha ? fechaHora(x.f.fecha) : "sin confirmar"}</span>}
                 {x.detalle && <span className="text-xs text-slate-500 w-full sm:w-auto">{x.detalle}</span>}
               </li>
             ))}

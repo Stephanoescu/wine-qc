@@ -30,8 +30,9 @@ import {
   recalcularLote,
   textoPesoDisponible,
   type CambioSinFirma,
+  identidadDe,
 } from "./lote";
-import { BORRADOR_ESQUEMA, type BorradorLote, type ClaveParametroVisual, type LoteV2, type ParamVisualBorrador } from "./tipos";
+import { BORRADOR_ESQUEMA, type BorradorLote, type ClaveParametroVisual, type Firma, type LoteV2, type ParamVisualBorrador } from "./tipos";
 import { formatear } from "./validacion";
 
 /** Número como lo escribiría el usuario (coma decimal). */
@@ -139,6 +140,15 @@ export function loteABorrador(l: LoteV2): BorradorLote {
       rol: firma?.rol ?? l.responsableRol ?? "",
       destino: firma?.destino ?? "",
       motivo: firma?.motivo ?? "",
+      ...(firma
+        ? {
+            ...(firma.usuarioId ? { usuarioId: firma.usuarioId } : {}),
+            ...(firma.pendiente ? { pendiente: true } : {}),
+            ...(firma.fecha ? { fecha: firma.fecha } : {}),
+          }
+        : l.responsableUsuarioId
+          ? { usuarioId: l.responsableUsuarioId }
+          : {}),
     },
     edicion: { por: "", rol: "", motivo: "", trituracionInformada: false },
   };
@@ -275,6 +285,15 @@ const claveMotivo = (m: { paso: number; parametro: string; detalle: string }) =>
  * - RECHAZADO sigue RECHAZADO.
  * - Se corrigen las firmas vigentes con los datos del paso 9.
  */
+/** Firma sin los datos de identidad (para reemplazarlos por los nuevos). */
+function sinIdentidad(f: Firma): Firma {
+  const { usuarioId: _u, pendiente: _p, token: _t, ...resto } = f;
+  void _u;
+  void _p;
+  void _t;
+  return resto;
+}
+
 export function previsualizarEdicion(antes: LoteV2, b: BorradorLote, firma: FirmaEdicion, ahora: string): ResultadoEdicion {
   const reconstruido = construirLote(b, antes.id, antes.savedAt);
   const d = b.decision;
@@ -301,14 +320,22 @@ export function previsualizarEdicion(antes: LoteV2, b: BorradorLote, firma: Firm
     // Liberado con observaciones: la firma que se corrige es la de Enología (abajo); aquí solo el destino.
     lote.disposicion = antes.liberadoConObservaciones
       ? { ...lote.disposicion, destino: d.destino.trim() }
-      : { ...lote.disposicion, nombre, rol: rolDecision, destino: d.destino.trim() };
+      : { ...sinIdentidad(lote.disposicion), nombre, rol: rolDecision, destino: d.destino.trim(), ...identidadDe(d, lote.disposicion.fecha) };
   }
   if ((antes.estado === "RECHAZADO" || antes.liberadoConObservaciones) && lote.enologia) {
-    lote.enologia = { ...lote.enologia, nombre, destino: d.destino.trim(), motivo: d.motivo.trim() };
+    lote.enologia = {
+      ...sinIdentidad(lote.enologia),
+      nombre,
+      rol: rolDecision ?? lote.enologia.rol,
+      destino: d.destino.trim(),
+      motivo: d.motivo.trim(),
+      ...identidadDe(d, lote.enologia.fecha),
+    };
   }
   if (antes.estado === "RETENIDO") {
     lote.responsable = nombre || undefined;
     lote.responsableRol = nombre ? rolDecision : undefined;
+    lote.responsableUsuarioId = nombre ? d.usuarioId : undefined;
   }
 
   // Motivos de datos (sin la retención por edición) antes y después.
@@ -393,10 +420,11 @@ export function faltantesEdicion(
   if (!e || !e.por.trim() || !e.rol || !e.motivo.trim()) f.push("Complete Editado por, Rol y Motivo de la edición");
   if (!vista.retenidoPorEdicion) {
     const d = b.decision;
-    if (antes.estado === "LIBERADO" && !antes.liberadoConObservaciones && (!d.nombre.trim() || !d.rol || !d.destino.trim())) {
+    const firmaOk = (!!d.nombre.trim() && !!d.rol) || !!d.pendiente;
+    if (antes.estado === "LIBERADO" && !antes.liberadoConObservaciones && (!firmaOk || !d.destino.trim())) {
       f.push("Complete la disposición: Autorizado por, Rol y Destino");
     }
-    if ((antes.estado === "RECHAZADO" || antes.liberadoConObservaciones) && (!d.nombre.trim() || !d.destino.trim() || !d.motivo.trim())) {
+    if ((antes.estado === "RECHAZADO" || antes.liberadoConObservaciones) && ((!d.nombre.trim() && !d.pendiente) || !d.destino.trim() || !d.motivo.trim())) {
       f.push("Complete los datos de Enología: Confirmado por, Motivo y Destino");
     }
   }

@@ -5,20 +5,20 @@ import Link from "next/link";
 import { getLote } from "@/lib/recepcion/almacen";
 import { esLegacy } from "@/lib/recepcion/tipos";
 import { trituracionDeLote } from "@/lib/trituracion/almacen";
-import { useEsCliente } from "@/lib/use-es-cliente";
+import { useDatosRegistro } from "@/lib/use-datos";
 import { AsistenteRecepcion } from "@/components/recepcion/AsistenteRecepcion";
 
 export default function EditarLotePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const esCliente = useEsCliente();
-  if (!esCliente) {
+  const datos = useDatosRegistro("lotes", decodeURIComponent(id));
+  if (!datos.listo) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <p className="text-marine font-bold">Cargando...</p>
       </div>
     );
   }
-  return <Edicion id={decodeURIComponent(id)} />;
+  return <Edicion key={datos.version} id={decodeURIComponent(id)} />;
 }
 
 function Edicion({ id }: { id: string }) {
@@ -34,7 +34,7 @@ function Edicion({ id }: { id: string }) {
         <p className="text-sm font-medium text-slate-500 max-w-md">
           {lote
             ? "Los lotes registrados con la clasificación A/B/C son de solo lectura."
-            : "Los lotes se guardan en el navegador de cada dispositivo."}
+            : "El lote no existe o se eliminó."}
         </p>
         <Link href={lote ? `/reportes/${encodeURIComponent(id)}` : "/reportes"} className="text-sm font-bold text-gold-dark hover:underline">
           ← Volver

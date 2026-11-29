@@ -1,12 +1,14 @@
 "use client";
 
+import { AvisosRegistro } from "@/components/sesion/AvisoPresencia";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, Route, X } from "lucide-react";
 import { PASOS_TRITURACION, TITULO_MODULO } from "@/lib/config/trituracion-textos";
 import type { Rol } from "@/lib/config/roles";
-import { borrarClave, escribirJSON, leerJSON } from "@/lib/almacen/local";
+import { leerJSON } from "@/lib/almacen/local";
+import { borrarBorradorSync, guardarBorradorSync } from "@/lib/sync/borradores";
 import { getLote } from "@/lib/recepcion/almacen";
 import { borrarFotos } from "@/lib/recepcion/fotos";
 import { esLegacy } from "@/lib/recepcion/tipos";
@@ -81,7 +83,7 @@ export function AsistenteTrituracion({ inicial, editar = false }: { inicial: Reg
   // Autosalvado: el registro en curso se guarda en el almacén; la edición, aparte.
   useEffect(() => {
     if (terminado) return;
-    if (editar) escribirJSON(clave, { registro: r, firma } satisfies BorradorEdicion);
+    if (editar) guardarBorradorSync(clave, { registro: r, firma } satisfies BorradorEdicion);
     else saveRegistro({ ...r, updatedAt: new Date().toISOString() });
   }, [r, firma, editar, clave, terminado]);
 
@@ -132,7 +134,7 @@ export function AsistenteTrituracion({ inicial, editar = false }: { inicial: Reg
       const quitadas = fotosDelRegistro(inicial).filter((f) => !quedan.has(f));
       if (quitadas.length) borrarFotos(quitadas).catch(() => {});
       setTerminado(true);
-      borrarClave(clave);
+      borrarBorradorSync(clave);
       router.push(`/trituracion/${encodeURIComponent(r.id)}?editado=1`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo guardar la edición.");
@@ -143,7 +145,7 @@ export function AsistenteTrituracion({ inicial, editar = false }: { inicial: Reg
     if (!confirm("¿Cancelar la edición? Se perderán los cambios no guardados.")) return;
     descartarFotos(fotosDelRegistro(r));
     setTerminado(true);
-    borrarClave(clave);
+    borrarBorradorSync(clave);
     router.push(`/trituracion/${encodeURIComponent(r.id)}`);
   }
 
@@ -234,6 +236,7 @@ export function AsistenteTrituracion({ inicial, editar = false }: { inicial: Reg
       </EncabezadoPagina>
 
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
+        <AvisosRegistro coleccion="trituraciones" id={inicial.id} />
         {editar && recuperado && (
           <Aviso tono="info" titulo="Se recuperó una edición sin guardar">
             <div className="flex flex-wrap gap-x-4 gap-y-2">

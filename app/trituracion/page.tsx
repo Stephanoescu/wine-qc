@@ -15,14 +15,14 @@ import { AvisoConflictoGaps } from "@/components/trituracion/AvisoConflictoGaps"
 import { elegibilidad } from "@/lib/trituracion/elegibilidad";
 import { enlaceNuevoRegistro, enlaceRegistro } from "@/lib/trituracion/rutas";
 import type { VersionTablaGaps } from "@/lib/trituracion/tipos";
-import { useEsCliente } from "@/lib/use-es-cliente";
+import { useDatos } from "@/lib/use-datos";
 import { Aviso } from "@/components/recepcion/WizardUI";
 import { EncabezadoPagina } from "@/components/comun/EncabezadoPagina";
 import { fechaCorta, fechaHora } from "@/components/lote/InformeLote";
 import { EstadoRegistroBadge } from "@/components/trituracion/EstadoRegistroBadge";
 
 export default function TrituracionPage() {
-  const esCliente = useEsCliente();
+  const datos = useDatos();
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <EncabezadoPagina volverHref="/inicio" volverTexto="Inicio" titulo={TITULO_MODULO}>
@@ -36,7 +36,7 @@ export default function TrituracionPage() {
         </Link>
       </EncabezadoPagina>
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
-        {esCliente ? <Contenido /> : <p className="text-marine font-bold text-center py-20">Cargando...</p>}
+        {datos.listo ? <Contenido key={datos.version} /> : <p className="text-marine font-bold text-center py-20">Cargando...</p>}
       </main>
     </div>
   );
@@ -170,7 +170,7 @@ function Contenido() {
         </div>
         {registros.length === 0 ? (
           <p className="px-4 sm:px-6 py-10 text-center text-sm font-medium text-slate-500">
-            {datos.registros.length === 0 ? "Aún no hay registros de trituración en este dispositivo." : "Sin resultados para la búsqueda."}
+            {datos.registros.length === 0 ? "Aún no hay registros de trituración." : "Sin resultados para la búsqueda."}
           </p>
         ) : (
           <ul className="divide-y divide-slate-100">

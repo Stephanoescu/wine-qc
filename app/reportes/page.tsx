@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import { MenuSesion } from "@/components/sesion/MenuSesion";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -15,23 +16,15 @@ import {
   Search,
   Trash2,
   TrendingUp,
-  Upload,
 } from "lucide-react";
 import { DECIMALES } from "@/lib/config/recepcion";
 import { getEliminaciones, getLotes } from "@/lib/recepcion/almacen";
 import { calcularKPIs, enRango, filaReporte, type FilaReporte } from "@/lib/recepcion/reporte";
-import {
-  aplicarImportacion,
-  analizarRespaldo,
-  descargarRespaldo,
-  datosActuales,
-  planificarImportacionCompleta,
-  type PlanCompleto,
-  type Respaldo,
-} from "@/lib/recepcion/respaldo";
+import { descargarRespaldo } from "@/lib/recepcion/respaldo";
+import { sincronizarAhora } from "@/lib/sync/motor";
 import type { EstadoLote, LoteAlmacenado } from "@/lib/recepcion/tipos";
 import { formatear } from "@/lib/recepcion/validacion";
-import { useEsCliente } from "@/lib/use-es-cliente";
+import { useDatos } from "@/lib/use-datos";
 import { Aviso } from "@/components/recepcion/WizardUI";
 import { EstadoBadge, ESTILO_ESTADO } from "@/components/lote/EstadoBadge";
 import { EstadoRegistroBadge } from "@/components/trituracion/EstadoRegistroBadge";
@@ -118,7 +111,7 @@ function DistribucionEstados({
         </div>
         <div>
           <h3 className="text-sm font-bold text-marine">Distribución por estado</h3>
-          <p className="text-xs font-medium text-slate-500">{total} lotes registrados en este dispositivo</p>
+          <p className="text-xs font-medium text-slate-500">{total} lotes registrados</p>
         </div>
       </div>
       {total === 0 ? (
@@ -260,7 +253,7 @@ function TablaLotes({
     return (
       <div className="py-16 text-center bg-slate-50">
         <p className="text-slate-500 text-sm font-medium">
-          {total === 0 ? "Aún no hay lotes registrados en este dispositivo." : "No hay lotes para el filtro seleccionado."}
+          {total === 0 ? "Aún no hay lotes registrados." : "No hay lotes para el filtro seleccionado."}
         </p>
         {total === 0 && (
           <Link href="/recepcion" className="text-sm font-bold text-gold-dark hover:underline mt-3 inline-block">
@@ -387,162 +380,42 @@ function TablaLotes({
 }
 
 // ─────────────────────────────────────────
-// Respaldo (exportar / importar)
+// Descargar datos (respaldo JSON). La importación es una herramienta de
+// migración del Administrador (Administración).
 // ─────────────────────────────────────────
-function filasPlan(p: PlanCompleto) {
-  return [
-    { nombre: "Lotes", ...p.lotes },
-    { nombre: "Trituraciones", ...p.trituraciones },
-    { nombre: "Versiones de la tabla de gaps", ...p.versiones },
-    { nombre: "Comprobaciones (Registro D)", ...p.comprobaciones },
-  ].map((f) => ({ nombre: f.nombre, nuevos: f.nuevos.length, actualizados: f.actualizados.length, sinCambios: f.sinCambios }));
-}
-
-function cantidadCambios(p: PlanCompleto): number {
-  return filasPlan(p).reduce((s, f) => s + f.nuevos + f.actualizados, 0);
-}
-
-function resumenPlan(p: PlanCompleto): string {
-  return filasPlan(p)
-    .filter((f) => f.nuevos + f.actualizados > 0)
-    .map((f) => `${f.nombre.toLowerCase()} ${f.nuevos} nuevo(s) y ${f.actualizados} actualizado(s)`)
-    .join("; ") || "sin cambios";
-}
-function PanelRespaldo({ onImportado }: { onImportado: () => void }) {
-  const archivo = useRef<HTMLInputElement>(null);
-  const [ocupado, setOcupado] = useState<"exportar" | "importar" | null>(null);
+function PanelRespaldo() {
+  const [ocupado, setOcupado] = useState(false);
   const [mensaje, setMensaje] = useState<{ tono: "ok" | "error" | "alerta"; texto: string } | null>(null);
-  const [pendiente, setPendiente] = useState<{
-    plan: PlanCompleto;
-    respaldo: Respaldo;
-    nombre: string;
-    /** Lotes nuevos que figuran como eliminados en este dispositivo. */
-    eliminadosAqui: number;
-  } | null>(null);
 
   async function exportar() {
-    setOcupado("exportar");
+    setOcupado(true);
     setMensaje(null);
     try {
       const r = await descargarRespaldo();
       setMensaje({
         tono: r.fotosFaltantes ? "alerta" : "ok",
-        texto: `Respaldo descargado: ${r.lotes} lote(s), ${r.trituraciones} registro(s) de trituración y ${r.fotos} foto(s), con la configuración de gaps.${
-          r.fotosFaltantes ? ` ${r.fotosFaltantes} foto(s) no se encontraron en este dispositivo.` : ""
+        texto: `Datos descargados: ${r.lotes} lote(s), ${r.trituraciones} registro(s) de trituración y ${r.fotos} foto(s), con la configuración de gaps.${
+          r.fotosFaltantes ? ` ${r.fotosFaltantes} foto(s) no se pudieron descargar (sin conexión o aún no sincronizadas).` : ""
         }`,
       });
     } catch {
-      setMensaje({ tono: "error", texto: "No se pudo generar el respaldo." });
+      setMensaje({ tono: "error", texto: "No se pudo generar el archivo." });
     } finally {
-      setOcupado(null);
+      setOcupado(false);
     }
   }
-
-  async function alElegir(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (!f) return;
-    setMensaje(null);
-    setPendiente(null);
-    try {
-      const respaldo = analizarRespaldo(await f.text());
-      const plan = planificarImportacionCompleta(respaldo, datosActuales());
-      const idsEliminados = new Set(getEliminaciones().map((x) => x.id));
-      const eliminadosAqui =
-        plan.lotes.nuevos.filter((l) => idsEliminados.has(l.id)).length +
-        plan.trituraciones.nuevos.filter((r) => idsEliminados.has(r.id)).length;
-      setPendiente({ plan, respaldo, nombre: f.name, eliminadosAqui });
-    } catch (err) {
-      setMensaje({ tono: "error", texto: err instanceof Error ? err.message : "No se pudo leer el archivo." });
-    }
-  }
-
-  async function confirmarImportacion() {
-    if (!pendiente) return;
-    setOcupado("importar");
-    try {
-      const r = await aplicarImportacion(pendiente.plan, pendiente.respaldo);
-      if (r.ok) {
-        setMensaje({
-          tono: "ok",
-          texto: `Importación completa: ${resumenPlan(pendiente.plan)}; ${r.fotosRestauradas ?? 0} foto(s) restaurada(s).`,
-        });
-        onImportado();
-      } else {
-        setMensaje({ tono: "error", texto: r.error });
-      }
-    } finally {
-      setPendiente(null);
-      setOcupado(null);
-    }
-  }
-
-  const sinCambiosReales = pendiente && cantidadCambios(pendiente.plan) === 0;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={exportar}
-          disabled={ocupado !== null}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine hover:bg-slate-50 shadow-sm disabled:opacity-50"
-        >
-          {ocupado === "exportar" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-          Exportar respaldo (JSON)
-        </button>
-        <button
-          type="button"
-          onClick={() => archivo.current?.click()}
-          disabled={ocupado !== null}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine hover:bg-slate-50 shadow-sm disabled:opacity-50"
-        >
-          <Upload className="w-4 h-4" />
-          Importar respaldo
-        </button>
-        <input ref={archivo} type="file" accept="application/json,.json" className="hidden" onChange={alElegir} />
-      </div>
-
-      {pendiente && (
-        <Aviso tono="info" titulo={`Importar «${pendiente.nombre}»`}>
-          <div className="flex flex-col gap-2">
-            <ul className="flex flex-col gap-0.5">
-              {filasPlan(pendiente.plan).map((f) => (
-                <li key={f.nombre}>
-                  <strong>{f.nombre}:</strong> {f.nuevos} nuevo(s), {f.actualizados} actualizado(s) (versión más reciente), {f.sinCambios} sin
-                  cambios
-                </li>
-              ))}
-            </ul>
-            <span>Lo que solo está en este dispositivo se conserva.</span>
-            {pendiente.plan.trituraciones.descartadosPorLote > 0 && (
-              <span className="font-bold text-amber-800">
-                {pendiente.plan.trituraciones.descartadosPorLote} registro(s) de trituración no se importan: su lote ya tiene un registro más reciente
-                (un registro por lote).
-              </span>
-            )}
-            {pendiente.eliminadosAqui > 0 && (
-              <span className="font-bold text-amber-800">
-                {pendiente.eliminadosAqui} de los datos nuevos se habían eliminado en este dispositivo: al importar volverán a
-                aparecer.
-              </span>
-            )}
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={confirmarImportacion}
-                disabled={ocupado !== null || !!sinCambiosReales}
-                className="px-4 py-2 rounded-lg bg-marine text-white text-sm font-bold disabled:opacity-50"
-              >
-                {ocupado === "importar" ? "Importando…" : sinCambiosReales ? "Nada que importar" : "Importar"}
-              </button>
-              <button type="button" onClick={() => setPendiente(null)} className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-bold text-slate-600">
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </Aviso>
-      )}
+      <button
+        type="button"
+        onClick={exportar}
+        disabled={ocupado}
+        className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine hover:bg-slate-50 shadow-sm disabled:opacity-50"
+      >
+        {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+        Descargar datos (JSON)
+      </button>
       {mensaje && <Aviso tono={mensaje.tono} titulo={mensaje.texto} />}
     </div>
   );
@@ -552,7 +425,7 @@ function PanelRespaldo({ onImportado }: { onImportado: () => void }) {
 // Página
 // ─────────────────────────────────────────
 export default function ReportesPage() {
-  const esCliente = useEsCliente();
+  const datos = useDatos();
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur-md shadow-sm">
@@ -573,10 +446,11 @@ export default function ReportesPage() {
             + <span className="hidden sm:inline">Nuevo lote</span>
             <span className="sm:hidden">Nuevo</span>
           </Link>
+          <MenuSesion />
         </div>
       </header>
-      {esCliente ? (
-        <Contenido />
+      {datos.listo ? (
+        <Contenido key={datos.version} />
       ) : (
         <div className="flex flex-col items-center justify-center py-20 gap-3 text-marine">
           <Loader2 className="w-8 h-8 animate-spin text-gold" />
@@ -588,7 +462,7 @@ export default function ReportesPage() {
 }
 
 function Contenido() {
-  // Solo en el navegador (ver useEsCliente): lee localStorage al iniciar.
+  // Solo en el navegador, con los datos ya descargados (ver useDatos).
   const [lotes, setLotes] = useState<LoteAlmacenado[]>(() => getLotes());
   const [filtro, setFiltro] = useState<EstadoLote | "todos">("todos");
   const [busqueda, setBusqueda] = useState("");
@@ -598,6 +472,13 @@ function Contenido() {
   const recargar = () => {
     setLotes(getLotes());
     setEliminaciones(getEliminaciones());
+  };
+  const [actualizando, setActualizando] = useState(false);
+  const actualizar = async () => {
+    setActualizando(true);
+    await sincronizarAhora();
+    recargar();
+    setActualizando(false);
   };
   const loteAEliminar = aEliminar ? lotes.find((l) => l.id === aEliminar) ?? null : null;
   const filas = lotes.map(filaReporte);
@@ -625,18 +506,19 @@ function Contenido() {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-marine">Reporte de lotes</h1>
-          <p className="text-sm font-medium text-slate-500 mt-1">Lotes guardados en este dispositivo</p>
+          <p className="text-sm font-medium text-slate-500 mt-1">Lotes de la base compartida</p>
         </div>
         <div className="flex flex-wrap items-start gap-2">
           <button
             type="button"
-            onClick={recargar}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-600 hover:bg-slate-50 hover:text-marine shadow-sm"
+            onClick={() => void actualizar()}
+            disabled={actualizando}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-600 hover:bg-slate-50 hover:text-marine shadow-sm disabled:opacity-50"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className={`w-4 h-4 ${actualizando ? "animate-spin" : ""}`} />
             Actualizar
           </button>
-          <PanelRespaldo onImportado={recargar} />
+          <PanelRespaldo />
         </div>
       </div>
 

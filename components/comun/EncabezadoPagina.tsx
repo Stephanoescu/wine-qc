@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { MenuSesion } from "@/components/sesion/MenuSesion";
 
 /** Encabezado fijo de las páginas: volver, logo, título y acciones a la derecha. */
 export function EncabezadoPagina({
@@ -36,6 +37,7 @@ export function EncabezadoPagina({
           <span className="text-sm font-bold text-marine truncate">{titulo}</span>
         </div>
         {children}
+        <MenuSesion />
       </div>
       {inferior && <div className={`${ancho} mx-auto px-4 sm:px-6 pb-3 sm:pb-4`}>{inferior}</div>}
     </header>

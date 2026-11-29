@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { Rol } from "@/lib/config/roles";
 import { FormField, inputBaseClasses } from "@/components/recepcion/WizardUI";
-import { CampoFirma } from "@/components/lote/CampoFirma";
+import { CampoFirma, SIN_FIRMA, type ValorFirma } from "@/components/lote/CampoFirma";
 
 export interface FirmaMotivo {
   por: string;
@@ -28,8 +28,9 @@ export function DialogoMotivo({
   onConfirmar: (f: FirmaMotivo) => void;
   onCancelar: () => void;
 }) {
-  const [por, setPor] = useState("");
-  const [rol, setRol] = useState<Rol | "">("");
+  const [firma, setFirma] = useState<ValorFirma>(SIN_FIRMA);
+  const por = firma.nombre;
+  const rol = firma.rol;
   const [motivo, setMotivo] = useState("");
   const puede = por.trim() !== "" && rol !== "" && motivo.trim() !== "";
 
@@ -58,7 +59,7 @@ export function DialogoMotivo({
         </div>
         <div className="flex flex-col gap-4 p-5">
           <div className="text-sm font-medium text-slate-700 leading-relaxed">{descripcion}</div>
-          <CampoFirma etiqueta="Registrado por" nombre={por} rol={rol} onNombre={setPor} onRol={setRol} />
+          <CampoFirma tipo="registradoPor" valor={firma} onCambiar={setFirma} />
           <FormField label="Motivo" required ayuda="Queda en la bitácora del registro">
             <textarea rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} className={`${inputBaseClasses} resize-y`} />
           </FormField>

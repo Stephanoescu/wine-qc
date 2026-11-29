@@ -5,7 +5,7 @@
 // Por cada tanda cerrada, en orden, se trituran sus grupos en la
 // secuencia P → M → G, omitiendo los de 0 kg, sin intercalar.
 // ============================================================
-import { ROL_ENOLOGIA } from "@/lib/config/roles";
+import { firmada, resuelta } from "./firmas";
 import { LIMITES_TRITURACION, SECUENCIA_TRITURACION, type Grupo } from "@/lib/config/trituracion";
 import { CHECK_ACT7, CHECK_ACT8 } from "@/lib/config/trituracion-textos";
 import { formatear, redondear, validarNumero } from "@/lib/recepcion/validacion";
@@ -131,7 +131,7 @@ export function retencionNueva(id: string, origen: Retencion["origen"], extra: P
     accion: null,
     correccion: "",
     conformidadProduccion: { nombre: "", rol: "Producción", fecha: "" },
-    disposicion: { decision: null, texto: "", firma: { ...firmaVacia(), rol: ROL_ENOLOGIA } },
+    disposicion: { decision: null, texto: "", firma: firmaVacia() },
     ...extra,
   };
 }
@@ -148,13 +148,13 @@ export function faltantesRetencion(rt: Retencion): string[] {
     if (!rt.correccion.trim()) f.push("corrección");
     if (rt.accion === "ajuste_gap") {
       if (validarNumero(rt.ajusteGap?.nuevoMm ?? "", LIMITES_TRITURACION.gapMm).valor === null) f.push("nuevo gap (mm)");
-      if (!rt.ajusteGap?.mantenimiento.nombre.trim()) f.push("Mantenimiento que ajustó el gap");
+      if (!resuelta(rt.ajusteGap?.mantenimiento)) f.push("Mantenimiento que ajustó el gap");
     }
   }
-  if (!rt.conformidadProduccion.nombre.trim()) f.push("conformidad de Producción");
+  if (!resuelta(rt.conformidadProduccion)) f.push("conformidad de Producción");
   if (!rt.disposicion.decision) f.push("decisión de Calidad o Enología (autorizar o no la entrega)");
   if (!rt.disposicion.texto.trim()) f.push("disposición del material retenido");
-  if (!rt.disposicion.firma.nombre.trim()) f.push("firma de Calidad o Enología");
+  if (!resuelta(rt.disposicion.firma)) f.push("firma de Calidad o Enología");
   return f;
 }
 
@@ -200,7 +200,7 @@ export function evaluarProceso(t: Tanda, g: Grupo): EvaluacionProceso {
   // Actividad 7
   const n7 = CHECK_ACT7.filter((i) => p.checks[i.id]).length;
   if (n7 < CHECK_ACT7.length) f.push(`Marque los ítems de «Aplicar el gap estándar» (${n7} de ${CHECK_ACT7.length})`);
-  if (!p.gap.mantenimiento.nombre.trim()) f.push("Indique el Mantenimiento que aplicó el gap");
+  if (!resuelta(p.gap.mantenimiento)) f.push("Indique el Mantenimiento que aplicó el gap");
   const gv = gapAplicadoValido(p);
   const errorGap = gv.error === "distinto" ? "distinto" : gv.error;
   if (!gv.ok) f.push(gv.error === "distinto" ? "El gap aplicado debe ser el estándar de la tabla vigente" : "Registre el gap aplicado");
@@ -239,7 +239,8 @@ export function evaluarProceso(t: Tanda, g: Grupo): EvaluacionProceso {
     if (falta.length) f.push(`Retención: complete ${falta.join(", ")}`);
     const v = validarNumero(rt.kg, LIMITES_TRITURACION.kgTriturados).valor ?? 0;
     kgRetenidos += v;
-    if (rt.disposicion.decision !== "autorizar_entrega") kgRetenidoNoAutorizado += v;
+    // Solo cuenta como autorizado con la firma de Calidad o Enología (no pendiente).
+    if (rt.disposicion.decision !== "autorizar_entrega" || !firmada(rt.disposicion.firma)) kgRetenidoNoAutorizado += v;
   }
   kgRetenidos = redondear(kgRetenidos);
   kgRetenidoNoAutorizado = redondear(kgRetenidoNoAutorizado);

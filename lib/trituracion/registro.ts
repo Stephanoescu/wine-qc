@@ -181,6 +181,14 @@ export function resumenTanda(t: Tanda): string {
  * Descarta una tanda abierta con datos: se quita del registro y queda en la
  * bitácora con lo que tenía, quién lo descartó, su rol y el motivo.
  */
+/** Quién intervino en una incidencia (firma v3 o nombre escrito). */
+export function mantenimientoDe(i: { mantenimiento: string; firmaMantenimiento?: { nombre: string; rol: string; pendiente?: boolean } }): string {
+  const f = i.firmaMantenimiento;
+  if (f?.nombre.trim()) return `${f.nombre}${f.rol ? ` (${f.rol})` : ""}`;
+  if (f?.pendiente) return "Pendiente de firma";
+  return i.mantenimiento || "—";
+}
+
 export function descartarTanda(
   r: RegistroTrituracion,
   numero: number,

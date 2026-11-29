@@ -1,5 +1,6 @@
 "use client";
 
+import { CampoFirma, aFirmaRol, deFirma } from "@/components/lote/CampoFirma";
 import React from "react";
 import { Cog, Plus, Trash2, Wrench } from "lucide-react";
 import { AVISO_ANOMALIA, AVISO_DEPOSITO, CHECK_ACT2, PREGUNTA_ANOMALIA } from "@/lib/config/trituracion-textos";
@@ -59,9 +60,12 @@ export function Paso2Despalillar({ r, onToggle, cambiar }: { r: RegistroTriturac
                       <StyledInput value={i.descripcion} onChange={(e) => setInc(i.id, { descripcion: e.target.value })} placeholder="Ej.: atasco en la tolva de entrada" />
                     </FormField>
                   </div>
-                  <FormField label="Mantenimiento interviene" required>
-                    <StyledInput value={i.mantenimiento} onChange={(e) => setInc(i.id, { mantenimiento: e.target.value })} placeholder="Nombre de quien interviene" />
-                  </FormField>
+                  <CampoFirma
+                    tipo="tritIncidencia"
+                    etiqueta="Mantenimiento interviene"
+                    valor={i.firmaMantenimiento ? deFirma(i.firmaMantenimiento) : { nombre: i.mantenimiento, rol: "" }}
+                    onCambiar={(v) => setInc(i.id, { mantenimiento: v.nombre, firmaMantenimiento: aFirmaRol(v) })}
+                  />
                 </div>
               ))}
               <button

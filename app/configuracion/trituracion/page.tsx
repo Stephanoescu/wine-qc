@@ -18,7 +18,7 @@ import {
   resultadoComprobacion,
 } from "@/lib/trituracion/config-gaps";
 import type { ComprobacionInicial, VersionTablaGaps } from "@/lib/trituracion/tipos";
-import { useEsCliente } from "@/lib/use-es-cliente";
+import { useDatos } from "@/lib/use-datos";
 import { Aviso, SectionCard } from "@/components/recepcion/WizardUI";
 import { EncabezadoPagina } from "@/components/comun/EncabezadoPagina";
 import { fechaCorta } from "@/components/lote/InformeLote";
@@ -28,12 +28,12 @@ import { FormularioVersion, type PropuestaVersion } from "@/components/trituraci
 import { comprobacionVacia, FormularioComprobacion } from "@/components/trituracion/config/FormularioComprobacion";
 
 export default function ConfiguracionTrituracionPage() {
-  const esCliente = useEsCliente();
+  const datos = useDatos();
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <EncabezadoPagina volverHref="/trituracion" volverTexto="Trituración" titulo="Configuración de gaps" />
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
-        {esCliente ? <Configuracion /> : <p className="text-marine font-bold text-center py-20">Cargando...</p>}
+        {datos.listo ? <Configuracion key={datos.version} /> : <p className="text-marine font-bold text-center py-20">Cargando...</p>}
       </main>
     </div>
   );

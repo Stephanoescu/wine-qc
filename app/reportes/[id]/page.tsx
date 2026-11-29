@@ -1,5 +1,7 @@
 "use client";
 
+import { AvisosRegistro } from "@/components/sesion/AvisoPresencia";
+import { MenuSesion } from "@/components/sesion/MenuSesion";
 import React, { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,7 +9,7 @@ import { ArrowLeft, FilePen, Plus, Printer, Trash2 } from "lucide-react";
 import { getLote, updateLote } from "@/lib/recepcion/almacen";
 import { esLegacy, type LoteAlmacenado, type LoteV2 } from "@/lib/recepcion/tipos";
 import { trituracionDeLote } from "@/lib/trituracion/almacen";
-import { useEsCliente } from "@/lib/use-es-cliente";
+import { useDatos } from "@/lib/use-datos";
 import { Aviso } from "@/components/recepcion/WizardUI";
 import { InformeLegacy, InformeLote } from "@/components/lote/InformeLote";
 import { AccionesLote } from "@/components/lote/AccionesLote";
@@ -23,7 +25,7 @@ export default function DetalleLotePage({
 }) {
   const { id } = use(params);
   const { nuevo, editado } = use(searchParams);
-  const esCliente = useEsCliente();
+  const datos = useDatos();
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col print:bg-white">
@@ -49,12 +51,13 @@ export default function DetalleLotePage({
             <Printer className="w-4 h-4" />
             <span className="hidden sm:inline">Imprimir / PDF</span>
           </button>
+          <MenuSesion />
         </div>
       </header>
 
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 print:p-0 print:max-w-none">
-        {esCliente ? (
-          <Detalle id={decodeURIComponent(id)} nuevo={nuevo === "1"} editado={editado === "1"} />
+        {datos.listo ? (
+          <Detalle key={datos.version} id={decodeURIComponent(id)} nuevo={nuevo === "1"} editado={editado === "1"} />
         ) : (
           <p className="text-marine font-bold text-center py-20">Cargando...</p>
         )}
@@ -64,7 +67,7 @@ export default function DetalleLotePage({
 }
 
 function Detalle({ id, nuevo, editado }: { id: string; nuevo: boolean; editado: boolean }) {
-  // Solo en el navegador (ver useEsCliente): puede leer localStorage al iniciar.
+  // Solo en el navegador, con los datos ya descargados (ver useDatos).
   const [lote, setLote] = useState<LoteAlmacenado | null>(() => getLote(id));
   const [eliminando, setEliminando] = useState(false);
   const [vinculo] = useState(() => trituracionDeLote(id));
@@ -75,8 +78,8 @@ function Detalle({ id, nuevo, editado }: { id: string; nuevo: boolean; editado: 
       <div className="flex flex-col items-center gap-4 py-16 text-center">
         <p className="text-lg font-black text-marine">Lote no encontrado</p>
         <p className="text-sm font-medium text-slate-500 max-w-md">
-          Los lotes se guardan en el navegador de cada dispositivo. Si lo registró en otro equipo, exporte el respaldo
-          allí e impórtelo aquí desde Reportes.
+          El lote no existe o se eliminó. Si se registró en otro dispositivo sin conexión, aparecerá cuando ese dispositivo
+          se sincronice.
         </p>
         <Link href="/reportes" className="text-sm font-bold text-gold-dark hover:underline">
           ← Volver a Reportes
@@ -106,6 +109,7 @@ function Detalle({ id, nuevo, editado }: { id: string; nuevo: boolean; editado: 
 
   return (
     <div className="flex flex-col gap-6">
+      <AvisosRegistro coleccion="lotes" id={lote.id} />
       {nuevo && (
         <div className="print:hidden">
           <Aviso tono="ok" titulo="Lote guardado correctamente">

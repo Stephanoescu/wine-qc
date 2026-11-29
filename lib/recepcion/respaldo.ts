@@ -58,14 +58,24 @@ function blobADataUrl(blob: Blob): Promise<string> {
   });
 }
 
-/** Respaldo completo (todo el dispositivo) o parcial (solo los lotes / registros indicados). */
+/** Datos que se respaldan (por defecto, los de la base compartida que tiene este dispositivo). */
+export interface FuenteRespaldo {
+  lotes: LoteAlmacenado[];
+  trituraciones: RegistroTrituracion[];
+  gapsVersiones: VersionTablaGaps[];
+  comprobaciones: ComprobacionInicial[];
+  eliminaciones: EntradaEliminacion[];
+}
+
+/** Respaldo completo o parcial (solo los lotes / registros indicados). `fuente` = otros datos (p. ej. los previos del dispositivo). */
 export async function crearRespaldo(
   ahora = new Date(),
   alcance?: AlcanceRespaldo,
+  fuente?: FuenteRespaldo,
 ): Promise<{ respaldo: Respaldo; fotosFaltantes: number }> {
   const completo = !alcance;
-  const lotes = alcance ? (alcance.lotes ?? []) : getLotes();
-  const trituraciones = alcance ? (alcance.trituraciones ?? []) : getRegistros();
+  const lotes = alcance ? (alcance.lotes ?? []) : (fuente?.lotes ?? getLotes());
+  const trituraciones = alcance ? (alcance.trituraciones ?? []) : (fuente?.trituraciones ?? getRegistros());
   const ids = [
     ...lotes.flatMap((l) => (esLegacy(l) ? [] : fotosDelLote(l))),
     ...trituraciones.flatMap((r) => fotosDelRegistro(r)),
@@ -90,25 +100,31 @@ export async function crearRespaldo(
       fotos,
       trituraciones,
       ...(completo
-        ? { eliminaciones: getEliminaciones(), gapsVersiones: getVersiones(), comprobaciones: getComprobaciones() }
+        ? {
+            eliminaciones: fuente?.eliminaciones ?? getEliminaciones(),
+            gapsVersiones: fuente?.gapsVersiones ?? getVersiones(),
+            comprobaciones: fuente?.comprobaciones ?? getComprobaciones(),
+          }
         : {}),
     },
     fotosFaltantes,
   };
 }
 
-/** wine-qc-respaldo-AAAA-MM-DD.json, o wine-qc-respaldo-<código>-AAAA-MM-DD.json para un solo lote. */
-export function nombreArchivoRespaldo(ahora = new Date(), codigoLote?: string): string {
+/** viticontrol-respaldo-AAAA-MM-DD.json, o viticontrol-respaldo-<código>-AAAA-MM-DD.json para un solo lote. */
+export function nombreArchivoRespaldo(ahora = new Date(), codigoLote?: string, prefijo = "viticontrol-respaldo"): string {
   const codigo = codigoLote ? `${codigoLote.trim().replace(/[^\w.-]+/g, "_")}-` : "";
-  return `wine-qc-respaldo-${codigo}${fechaLocalHoy(ahora)}.json`;
+  return `${prefijo}-${codigo}${fechaLocalHoy(ahora)}.json`;
 }
 
 /** Genera el respaldo (completo o parcial) y lo descarga como archivo. */
 export async function descargarRespaldo(
   alcance?: AlcanceRespaldo,
+  fuente?: FuenteRespaldo,
+  prefijo?: string,
 ): Promise<{ lotes: number; trituraciones: number; fotos: number; fotosFaltantes: number }> {
   const ahora = new Date();
-  const { respaldo, fotosFaltantes } = await crearRespaldo(ahora, alcance);
+  const { respaldo, fotosFaltantes } = await crearRespaldo(ahora, alcance, fuente);
   const codigo =
     alcance?.lotes?.length === 1 && !alcance.trituraciones?.length
       ? alcance.lotes[0].codigoLote
@@ -119,7 +135,7 @@ export async function descargarRespaldo(
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = nombreArchivoRespaldo(ahora, codigo);
+  a.download = nombreArchivoRespaldo(ahora, codigo, prefijo);
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -135,7 +151,7 @@ export async function descargarRespaldo(
 // ─────────────────────────────────────────
 // Importar
 // ─────────────────────────────────────────
-const ERROR_FORMATO = "El archivo no es un respaldo válido de wine-qc.";
+const ERROR_FORMATO = "El archivo no es un respaldo válido de VitiControl-IE (o de wine-qc).";
 
 /** Lee y valida el contenido del archivo. Lanza un Error con mensaje en español si no es válido. */
 export function analizarRespaldo(texto: string): Respaldo {
@@ -222,7 +238,7 @@ export function planificarImportacion(actuales: LoteAlmacenado[], entrantes: Lot
   return { nuevos, actualizados, sinCambios, resultado };
 }
 
-function dataUrlABlob(url: string): Blob {
+export function dataUrlABlob(url: string): Blob {
   const [meta, b64 = ""] = url.split(",");
   const tipo = /^data:([^;]+);base64$/.exec(meta)?.[1] ?? "image/jpeg";
   const bin = atob(b64);

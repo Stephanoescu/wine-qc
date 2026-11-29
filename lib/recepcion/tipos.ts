@@ -68,6 +68,12 @@ export interface Firma {
   destino: string;
   motivo?: string;
   fecha: string;
+  /** Cuenta que firmó (v3). Las firmas anteriores, escritas a mano, no lo tienen. */
+  usuarioId?: string;
+  /** «Pendiente de firma»: la completa después alguien con el rol indicado. */
+  pendiente?: boolean;
+  /** Comprobante de «Firmar con otra cuenta» (lo valida y quita el servidor). */
+  token?: string;
 }
 
 export interface EntradaHistorial {
@@ -76,6 +82,7 @@ export interface EntradaHistorial {
   por: string;
   rol?: Rol;
   nota?: string;
+  usuarioId?: string;
 }
 
 /** Entrada de la bitácora de cambios (solo lectura). */
@@ -88,6 +95,7 @@ export interface CambioBitacora {
   motivo: string;
   /** ISO. */
   fecha: string;
+  usuarioId?: string;
 }
 
 /** Peso que Recepción entrega a Trituración (neto − descuentos). */
@@ -147,8 +155,9 @@ export interface LoteV2 {
   /** RETENIDO en el asistente: quién registró (opcional). */
   responsable?: string;
   responsableRol?: Rol;
+  responsableUsuarioId?: string;
   /** Un lote LIBERADO pasó a RETENIDO por una edición posterior; requiere nueva decisión firmada. */
-  retenidoPorEdicion?: { fecha: string; por: string; rol: Rol; motivo: string };
+  retenidoPorEdicion?: { fecha: string; por: string; rol: Rol; motivo: string; usuarioId?: string };
   pesoDisponible: PesoDisponible;
   /** Bitácora de cambios del informe (ediciones y pendientes completados). */
   bitacora: CambioBitacora[];
@@ -286,7 +295,18 @@ export interface BorradorLote {
    * según el estado: LIBERADO → Autorizado por + Destino; RECHAZADO →
    * Confirmado por (Enología) + Motivo + Destino; RETENIDO → responsable opcional.
    */
-  decision: { estado: EstadoLote | null; nombre: string; rol: Rol | ""; destino: string; motivo: string };
+  decision: {
+    estado: EstadoLote | null;
+    nombre: string;
+    rol: Rol | "";
+    destino: string;
+    motivo: string;
+    usuarioId?: string;
+    pendiente?: boolean;
+    token?: string;
+    /** Hora en que se firmó (v3: al pulsar «Firmar»). */
+    fecha?: string;
+  };
   /** Solo en modo edición: firma de quien edita. */
   edicion?: { por: string; rol: Rol | ""; motivo: string; trituracionInformada: boolean };
 }

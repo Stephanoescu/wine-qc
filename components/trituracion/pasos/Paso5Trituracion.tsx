@@ -33,9 +33,9 @@ import {
 } from "@/lib/trituracion/proceso";
 import type { ControlApertura, ProcesoGrupo, RegistroTrituracion, Retencion, Tanda, VersionTablaGaps } from "@/lib/trituracion/tipos";
 import { Aviso, Checklist, FormField, NumeroInput, SectionCard, StyledInput } from "@/components/recepcion/WizardUI";
-import { CampoFirma } from "@/components/lote/CampoFirma";
+import { CampoFirma, aFirmaRol, deFirma } from "@/components/lote/CampoFirma";
 import { BadgeResultadoControl, ControlAperturaForm } from "../ControlAperturaForm";
-import { RetencionForm, firmar } from "./RetencionForm";
+import { RetencionForm } from "./RetencionForm";
 import { AvisoConflictoGaps, textoVersion } from "../AvisoConflictoGaps";
 import type { Cambiar } from "../AsistenteTrituracion";
 
@@ -258,11 +258,9 @@ function GrupoEnProceso({
           <Checklist items={CHECK_ACT7} checks={p.checks} onToggle={alternar} />
           <p className="text-xs font-medium text-slate-500">{CRITERIO_ACT7}</p>
           <CampoFirma
-            etiqueta="Mantenimiento que aplicó el gap"
-            nombre={p.gap.mantenimiento.nombre}
-            rol="Mantenimiento"
-            rolFijo="Mantenimiento"
-            onNombre={(n) => set((x) => ({ ...x, gap: { ...x.gap, mantenimiento: firmar(x.gap.mantenimiento, n, "Mantenimiento") } }))}
+            tipo="tritGap"
+            valor={deFirma(p.gap.mantenimiento)}
+            onCambiar={(v) => set((x) => ({ ...x, gap: { ...x.gap, mantenimiento: aFirmaRol(v) } }))}
           />
           <div className="sm:max-w-[12rem]">
             <FormField label="Gap aplicado (mm)" required error={ev.errorGap && ev.errorGap !== "distinto" ? ev.errorGap : undefined}>

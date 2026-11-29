@@ -79,13 +79,7 @@ export function PanelEdicionRegistro({
             El estado cambia: <EstadoRegistroBadge estado={antes.estado} /> → <EstadoRegistroBadge estado={despues.estado} />
           </div>
         )}
-        <CampoFirma
-          etiqueta="Editado por"
-          nombre={firma.por}
-          rol={firma.rol}
-          onNombre={(por) => onFirma({ ...firma, por })}
-          onRol={(rol) => onFirma({ ...firma, rol })}
-        />
+        <CampoFirma tipo="editadoPor" valor={{ nombre: firma.por, rol: firma.rol }} onCambiar={(v) => onFirma({ ...firma, por: v.nombre, rol: v.rol })} />
         <FormField label="Motivo de la edición" required>
           <textarea
             rows={3}

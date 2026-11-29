@@ -112,13 +112,7 @@ export function Paso9Edicion({
       {/* Firma de la edición */}
       <SectionCard title="Firma de la edición" subtitle="Queda en la bitácora de cambios, que no se puede editar" icon={FilePen}>
         <div className="flex flex-col gap-4">
-          <CampoFirma
-            etiqueta="Editado por"
-            nombre={e.por}
-            rol={e.rol}
-            onNombre={(por) => onEdicion({ por })}
-            onRol={(rol) => onEdicion({ rol })}
-          />
+          <CampoFirma tipo="editadoPor" valor={{ nombre: e.por, rol: e.rol }} onCambiar={(v) => onEdicion({ por: v.nombre, rol: v.rol })} />
           <FormField label="Motivo de la edición" required>
             <textarea
               rows={3}

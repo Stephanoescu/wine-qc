@@ -1,10 +1,12 @@
 // ============================================================
-// Fotos de la inspección (paso 5): compresión en el navegador y
-// almacenamiento en IndexedDB (localStorage no admite imágenes).
+// Fotos: compresión en el navegador, copia en el dispositivo
+// (IndexedDB) y copia compartida en Supabase Storage (bucket privado).
+// Las fotos nuevas se suben en segundo plano junto con su registro;
+// una foto de otro dispositivo se descarga la primera vez que se ve.
 // Solo se usa en el cliente.
 // ============================================================
 import { FOTOS } from "@/lib/config/recepcion";
-import { nuevoId } from "./borrador";
+import { nuevoId, registrarFotosBorradas, registrarFotosNuevas } from "@/lib/sync/cola";
 
 const NOMBRE_BD = "wine_qc_fotos";
 const ALMACEN = "fotos";
@@ -47,18 +49,48 @@ function transaccion<T>(modo: IDBTransactionMode, op: (s: IDBObjectStore) => IDB
 }
 
 /** Guarda una imagen ya comprimida y devuelve su id. */
-export async function guardarFoto(blob: Blob, id: string = nuevoId()): Promise<string> {
+export async function guardarFoto(blob: Blob, id: string = nuevoId(), opciones: { subir?: boolean } = {}): Promise<string> {
   await transaccion("readwrite", (s) => s.put(blob, id));
+  if (opciones.subir !== false) registrarFotosNuevas([id]);
   return id;
 }
 
-export async function obtenerFoto(id: string): Promise<Blob | null> {
-  const r = await transaccion<Blob>("readonly", (s) => s.get(id));
-  return r instanceof Blob ? r : null;
+/** Foto guardada en este dispositivo (sin ir a la red). */
+export async function obtenerFotoLocal(id: string): Promise<Blob | null> {
+  try {
+    const r = await transaccion<Blob>("readonly", (s) => s.get(id));
+    return r instanceof Blob ? r : null;
+  } catch {
+    return null;
+  }
 }
 
-export async function borrarFotos(ids: string[]): Promise<void> {
+/** Foto del dispositivo o, si no está, la del servidor (y queda guardada en el dispositivo). */
+export async function obtenerFoto(id: string): Promise<Blob | null> {
+  const local = await obtenerFotoLocal(id);
+  if (local) return local;
+  try {
+    const [{ supabaseConfigurado, BUCKET_FOTOS }, { supabaseNavegador }, { rutaFoto }, { marcarFotoSubida }] = await Promise.all([
+      import("@/lib/supabase/config"),
+      import("@/lib/supabase/navegador"),
+      import("@/lib/sync/tipos"),
+      import("@/lib/sync/motor"),
+    ]);
+    if (!supabaseConfigurado()) return null;
+    const { data, error } = await supabaseNavegador().storage.from(BUCKET_FOTOS).download(rutaFoto(id));
+    if (error || !data) return null;
+    await guardarFoto(data, id, { subir: false }).catch(() => {});
+    marcarFotoSubida(id);
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/** Borra las fotos del dispositivo y (salvo `servidor: false`) del servidor. */
+export async function borrarFotos(ids: string[], opciones: { servidor?: boolean } = {}): Promise<void> {
   if (ids.length === 0) return;
+  if (opciones.servidor !== false) registrarFotosBorradas(ids);
   await transaccion("readwrite", (s) => {
     for (const id of ids) s.delete(id);
   });

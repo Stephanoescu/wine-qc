@@ -2,6 +2,7 @@
 // Validación de los pasos del asistente de trituración: decide si
 // «Siguiente» se habilita y explica qué falta.
 // ============================================================
+import { firmada, resuelta } from "./firmas";
 import { GRUPOS, LIMITES_TRITURACION, SECUENCIA_TRITURACION } from "@/lib/config/trituracion";
 import {
   CHECK_ACT1,
@@ -38,8 +39,8 @@ export function estadoPasoT1(r: RegistroTrituracion): EstadoPaso {
   }
   const a = r.recepcion;
   if (!a.horaEntrega) f.push("Indique la hora de entrega");
-  if (!a.recibe.nombre.trim() || !a.recibe.rol) f.push("Complete quién recibe (nombre y rol)");
-  if (!a.entregadoPor.nombre.trim()) f.push("Complete quién entrega (Recepción)");
+  if (!resuelta(a.recibe) || (firmada(a.recibe) && !a.recibe.rol)) f.push("Complete quién recibe (nombre y rol)");
+  if (!resuelta(a.entregadoPor)) f.push("Complete quién entrega (Recepción)");
   return { valido: f.length === 0, faltantes: f };
 }
 
@@ -52,7 +53,7 @@ export function estadoPasoT2(r: RegistroTrituracion): EstadoPaso {
   if (d.anomalia === null) f.push("Indique si hubo atasco, ruido o vibración anormal");
   if (d.anomalia === true) {
     if (d.incidencias.length === 0) f.push("Registre la incidencia");
-    if (d.incidencias.some((i) => !i.hora || !i.descripcion.trim() || !i.mantenimiento.trim())) {
+    if (d.incidencias.some((i) => !i.hora || !i.descripcion.trim() || !(i.mantenimiento.trim() || resuelta(i.firmaMantenimiento)))) {
       f.push("Complete hora, descripción y Mantenimiento de cada incidencia");
     }
   }
@@ -81,7 +82,7 @@ export function estadoPasoT3(r: RegistroTrituracion): EstadoPasoT3 {
     if (c.tallosObservados === null) f.push(`Control ${n}: indique si se observan tallos`);
     if (c.detencion.solicitada && !c.detencion.correccion.trim()) f.push(`Control ${n}: registre la corrección del equipo`);
     // Producción verifica la salida tras la intervención (control que sigue a una detención).
-    if (i > 0 && cs[i - 1].detencion.solicitada && !c.verificaProduccion.nombre.trim()) {
+    if (i > 0 && cs[i - 1].detencion.solicitada && !resuelta(c.verificaProduccion)) {
       f.push(`Control ${n}: Producción debe verificar la salida tras la intervención`);
     }
   });

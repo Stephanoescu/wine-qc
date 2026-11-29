@@ -1,5 +1,7 @@
 "use client";
 
+import { useSync } from "@/lib/sync/motor";
+import { MenuSesion } from "@/components/sesion/MenuSesion";
 import React from "react";
 import Link from "next/link";
 import {
@@ -90,15 +92,20 @@ export default function InicioPage() {
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/images/logo.png" alt="Logo" className="h-12 sm:h-14 w-auto object-contain" />
+            <span className="hidden sm:flex flex-col leading-tight">
+              <span className="text-base font-black text-marine">VitiControl-IE</span>
+              <span className="text-xs font-medium text-slate-500">Viña D&apos; Los Campos</span>
+            </span>
           </div>
           <Link
             href="/reportes"
-            className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg border border-slate-200 text-sm text-marine font-medium hover:bg-slate-50 hover:border-marine/20 transition-colors flex-shrink-0"
+            className="ml-auto flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg border border-slate-200 text-sm text-marine font-medium hover:bg-slate-50 hover:border-marine/20 transition-colors flex-shrink-0"
           >
             <BarChart3 className="w-4 h-4 text-marine-light" />
             <span className="sm:hidden">Reportes</span>
             <span className="hidden sm:inline">Ver reportes</span>
           </Link>
+          <MenuSesion />
         </div>
       </header>
 
@@ -130,14 +137,14 @@ export default function InicioPage() {
             </span>
           </h1>
           <p className="text-slate-300 max-w-lg leading-relaxed font-medium">
-            Selecciona el módulo de trabajo. Los registros se guardan en este dispositivo (en el navegador), así que se
-            recomienda exportar un respaldo periódicamente desde Reportes.
+            Selecciona el módulo de trabajo. Los registros se comparten entre los dispositivos de la bodega.
           </p>
         </div>
       </div>
 
       {/* Cards */}
       <div className="max-w-5xl mx-auto px-6 py-10 flex-1 w-full">
+        <AvisoDatosPrevios />
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           <ProcedimientoCard
             href="/recepcion"
@@ -193,5 +200,23 @@ export default function InicioPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** El dispositivo tiene datos de antes de la base compartida: hay que respaldarlos. */
+function AvisoDatosPrevios() {
+  const sync = useSync();
+  if (sync.datosPrevios === 0) return null;
+  return (
+    <Link
+      href="/sincronizacion"
+      className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 hover:bg-amber-100"
+    >
+      <span className="font-black">!</span>
+      <span>
+        Este dispositivo tiene {sync.datosPrevios} registro(s) guardados antes de la base compartida. No se mezclaron con los datos compartidos:{" "}
+        <strong className="underline">descárguelos como respaldo</strong> para que el Administrador los importe.
+      </span>
+    </Link>
   );
 }

@@ -2,6 +2,8 @@
 // Borrador del asistente: creación y autosalvado en localStorage
 // (permite recuperar el registro si se recarga la página en el celular)
 // ============================================================
+import { anioLima, fechaLima, horaLima } from "@/lib/fecha";
+import { borrarBorradorSync, guardarBorradorSync } from "@/lib/sync/borradores";
 import { LECTURAS_POR_RONDA, VARIEDAD_POR_DEFECTO } from "@/lib/config/recepcion";
 import { PARAMETROS_VISUALES } from "@/lib/config/recepcion-textos";
 import {
@@ -18,31 +20,23 @@ export function claveEdicion(loteId: string): string {
   return `wine_qc_edicion_${loteId}`;
 }
 
-function dosDigitos(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-/** Fecha local AAAA-MM-DD (no UTC: en Perú, después de las 19:00 UTC ya sería "mañana"). */
+/** Fecha AAAA-MM-DD en la hora de la bodega (America/Lima), no en UTC ni en la zona del teléfono. */
 export function fechaLocalHoy(d = new Date()): string {
-  return `${d.getFullYear()}-${dosDigitos(d.getMonth() + 1)}-${dosDigitos(d.getDate())}`;
+  return fechaLima(d);
 }
 
+/** Hora HH:MM en la hora de la bodega (America/Lima). */
 export function horaLocalAhora(d = new Date()): string {
-  return `${dosDigitos(d.getHours())}:${dosDigitos(d.getMinutes())}`;
+  return horaLima(d);
 }
 
 export function generarCodigoLote(d = new Date()): string {
   const sufijo = String(d.getTime()).slice(-4);
-  return `LOT-${d.getFullYear()}-${sufijo}`;
+  return `LOT-${anioLima(d)}-${sufijo}`;
 }
 
-/** Id corto y único; `crypto.randomUUID` no existe en http (p. ej. pruebas por red local). */
-export function nuevoId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
+/** Id único (UUID v4), generado en el dispositivo: un reintento no crea un duplicado. */
+export { nuevoId } from "@/lib/sync/cola";
 
 function parametrosVacios(): Record<ClaveParametroVisual, ParamVisualBorrador> {
   const vacio = (): ParamVisualBorrador => ({ observado: null, fotoIds: [], comentario: "" });
@@ -146,18 +140,12 @@ export function cargarBorrador(clave: string = CLAVE_BORRADOR): BorradorLote | n
   }
 }
 
+/** Guarda el borrador en el dispositivo y lo sincroniza con la cuenta. */
 export function guardarBorrador(b: BorradorLote, clave: string = CLAVE_BORRADOR): void {
-  try {
-    localStorage.setItem(clave, JSON.stringify(b));
-  } catch {
-    // Sin espacio o almacenamiento bloqueado: el asistente sigue funcionando en memoria.
-  }
+  // Sin espacio o almacenamiento bloqueado: el asistente sigue funcionando en memoria.
+  guardarBorradorSync(clave, b);
 }
 
 export function borrarBorrador(clave: string = CLAVE_BORRADOR): void {
-  try {
-    localStorage.removeItem(clave);
-  } catch {
-    // ignorar
-  }
+  borrarBorradorSync(clave);
 }

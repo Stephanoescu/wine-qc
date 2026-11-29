@@ -3,12 +3,21 @@
 // del Anexo B (Registro D): almacenamiento y reglas puras.
 // ============================================================
 import { escribirLista, leerLista, tieneId, type Resultado } from "@/lib/almacen/local";
+import { getMeta, registrarEliminacion, registrarGuardado, setMeta } from "@/lib/sync/cola";
+import type { Coleccion } from "@/lib/sync/colecciones";
+import { igual } from "@/lib/sync/diferencias";
 import { GRUPOS, LIMITES_TRITURACION, type Grupo } from "@/lib/config/trituracion";
 import { validarNumero } from "@/lib/recepcion/validacion";
 import { evaluarControl } from "./control";
 import type { ComprobacionInicial, FilaGap, FirmaRol, VersionTablaGaps } from "./tipos";
 
 const CLAVE_VERSIONES = "wine_qc_gaps_versiones";
+
+function fijarRev(c: Coleccion, id: string, rev: number) {
+  const m = getMeta();
+  m.revs[c] = { ...(m.revs[c] ?? {}), [id]: rev };
+  setMeta(m);
+}
 const CLAVE_COMPROBACIONES = "wine_qc_comprobaciones_gap";
 
 // ─────────────────────────────────────────
@@ -66,7 +75,31 @@ export function getVersion(id: string): VersionTablaGaps | null {
   return getVersiones().find((v) => v.id === id) ?? null;
 }
 
-/** Aprueba una nueva versión (las anteriores quedan en el historial, sin cambios). */
+/**
+ * Aprueba una nueva versión en el servidor (requiere conexión): valida la firma
+ * de Enología o Producción/Planta y asigna el número. Queda en la réplica local.
+ */
+export async function aprobarVersionServidor(
+  v: Omit<VersionTablaGaps, "version">,
+  opId: string,
+): Promise<Resultado & { version?: VersionTablaGaps }> {
+  const errores = erroresVersion(v);
+  if (errores.length) return { ok: false, error: errores[0] };
+  let r: Response;
+  try {
+    r = await fetch("/api/gaps/aprobar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ opId, datos: v }) });
+  } catch {
+    return { ok: false, error: "Sin conexión: la aprobación necesita conexión con el servidor." };
+  }
+  const cuerpo = (await r.json().catch(() => ({}))) as { error?: string; version?: VersionTablaGaps; rev?: number };
+  if (!r.ok || !cuerpo.version) return { ok: false, error: cuerpo.error ?? "No se pudo aprobar la versión." };
+  const nueva = cuerpo.version;
+  escribirLista(CLAVE_VERSIONES, [nueva, ...getVersiones().filter((x) => x.id !== nueva.id)]);
+  fijarRev("gapsVersiones", nueva.id, cuerpo.rev ?? 1);
+  return { ok: true, version: nueva };
+}
+
+/** Aprueba una nueva versión solo en este dispositivo (modo local y pruebas). */
 export function aprobarVersion(v: Omit<VersionTablaGaps, "version">): Resultado & { version?: VersionTablaGaps } {
   const errores = erroresVersion(v);
   if (errores.length) return { ok: false, error: errores[0] };
@@ -86,15 +119,22 @@ export function getComprobaciones(): ComprobacionInicial[] {
 }
 
 export function saveComprobacion(c: ComprobacionInicial): Resultado {
-  const otras = getComprobaciones().filter((x) => x.id !== c.id);
-  return escribirLista(CLAVE_COMPROBACIONES, [c, ...otras]);
+  const todas = getComprobaciones();
+  const anterior = todas.find((x) => x.id === c.id) ?? null;
+  const r = escribirLista(CLAVE_COMPROBACIONES, [c, ...todas.filter((x) => x.id !== c.id)]);
+  if (r.ok && !igual(anterior, c)) registrarGuardado("comprobaciones", c.id, c, anterior);
+  return r;
 }
 
-export function deleteComprobacion(id: string): Resultado {
-  return escribirLista(
+export function deleteComprobacion(id: string, motivo = "Comprobación descartada", ahora = new Date().toISOString()): Resultado {
+  const todas = getComprobaciones();
+  const anterior = todas.find((x) => x.id === id) ?? null;
+  const r = escribirLista(
     CLAVE_COMPROBACIONES,
-    getComprobaciones().filter((x) => x.id !== id),
+    todas.filter((x) => x.id !== id),
   );
+  if (r.ok && anterior) registrarEliminacion("comprobaciones", id, { motivo, fecha: ahora, codigo: "", estado: "" }, anterior);
+  return r;
 }
 
 export function reemplazarComprobaciones(cs: ComprobacionInicial[]): Resultado {
