@@ -1,5 +1,7 @@
 "use client";
 
+import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
+import { SelectorUsuario } from "@/components/demo/SelectorUsuario";
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -281,6 +283,7 @@ function TablaLotes({
               <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-sm font-bold text-marine truncate">{f.codigoLote}</span>
+                  <EtiquetaDemo de={f} />
                   <span className="text-xs font-mono text-slate-500 flex-shrink-0">{fechaCorta(f.fecha)}</span>
                 </div>
                 <p className="text-sm font-medium text-slate-700 truncate">
@@ -340,7 +343,7 @@ function TablaLotes({
               <tr key={f.id} className="hover:bg-slate-50/80 transition-colors">
                 <td className="px-3 py-3 whitespace-nowrap">
                   <Link href={`/reportes/${encodeURIComponent(f.id)}`} className="font-mono text-xs font-bold text-marine hover:text-gold-dark hover:underline">
-                    {f.codigoLote}
+                    {f.codigoLote} <EtiquetaDemo de={f} />
                   </Link>
                 </td>
                 <td className="px-3 py-3 text-slate-700 font-medium max-w-[140px] truncate">{f.proveedor}</td>
@@ -395,6 +398,7 @@ function filasPlan(p: PlanCompleto) {
     { nombre: "Trituraciones", ...p.trituraciones },
     { nombre: "Versiones de la tabla de gaps", ...p.versiones },
     { nombre: "Comprobaciones (Registro D)", ...p.comprobaciones },
+    { nombre: "Usuarios de demostración", ...p.usuarios },
   ].map((f) => ({ nombre: f.nombre, nuevos: f.nuevos.length, actualizados: f.actualizados.length, sinCambios: f.sinCambios }));
 }
 
@@ -573,6 +577,7 @@ export default function ReportesPage() {
             + <span className="hidden sm:inline">Nuevo lote</span>
             <span className="sm:hidden">Nuevo</span>
           </Link>
+          <SelectorUsuario />
         </div>
       </header>
       {esCliente ? (

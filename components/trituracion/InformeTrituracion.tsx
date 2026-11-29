@@ -11,7 +11,7 @@ import { calcularBalance, type Balance } from "@/lib/trituracion/balance";
 import { evaluarControl } from "@/lib/trituracion/control";
 import { ETIQUETA_ACCION, ETIQUETA_DECISION, ETIQUETA_MOMENTO, bitacoraLegible } from "@/lib/trituracion/etiquetas";
 import { evaluarProceso } from "@/lib/trituracion/proceso";
-import { NOMBRE_FRACCION } from "@/lib/trituracion/registro";
+import { NOMBRE_FRACCION, mantenimientoDe } from "@/lib/trituracion/registro";
 import type { FirmaRol, RegistroTrituracion, TipoFraccion, VersionTablaGaps } from "@/lib/trituracion/tipos";
 import { textoVersion } from "./AvisoConflictoGaps";
 import { Aviso, BadgeConformidad } from "@/components/recepcion/WizardUI";
@@ -337,7 +337,7 @@ export function InformeTrituracion({
           {r.despalillado.incidencias.map((i) => (
             <p key={i.id} className="font-medium text-slate-700">
               <span className="font-mono text-xs text-slate-500 mr-2">{i.hora}</span>
-              Despalillado: {i.descripcion} · Mantenimiento: {i.mantenimiento}
+              Despalillado: {i.descripcion} · Mantenimiento: {mantenimientoDe(i)}
             </p>
           ))}
           {procesos.flatMap(({ t, g, p }) =>

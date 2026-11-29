@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectorUsuario } from "@/components/demo/SelectorUsuario";
 import React from "react";
 import Link from "next/link";
 import {
@@ -10,6 +11,7 @@ import {
   Cog,
   FlaskConical,
   Hourglass,
+  ShieldCheck,
 } from "lucide-react";
 
 interface ProcedimientoCardProps {
@@ -90,15 +92,20 @@ export default function InicioPage() {
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/images/logo.png" alt="Logo" className="h-12 sm:h-14 w-auto object-contain" />
+            <span className="hidden sm:flex flex-col leading-tight">
+              <span className="text-base font-black text-marine">VitiControl-IE</span>
+              <span className="text-xs font-medium text-slate-500">Viña D&apos; Los Campos</span>
+            </span>
           </div>
           <Link
             href="/reportes"
-            className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg border border-slate-200 text-sm text-marine font-medium hover:bg-slate-50 hover:border-marine/20 transition-colors flex-shrink-0"
+            className="ml-auto flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg border border-slate-200 text-sm text-marine font-medium hover:bg-slate-50 hover:border-marine/20 transition-colors flex-shrink-0"
           >
             <BarChart3 className="w-4 h-4 text-marine-light" />
             <span className="sm:hidden">Reportes</span>
             <span className="hidden sm:inline">Ver reportes</span>
           </Link>
+          <SelectorUsuario />
         </div>
       </header>
 
@@ -176,6 +183,18 @@ export default function InicioPage() {
             disabled
           />
         </div>
+
+        {/* Administración del modelo */}
+        <Link
+          href="/administracion"
+          className="mt-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm hover:border-gold"
+        >
+          <ShieldCheck className="w-5 h-5 text-marine shrink-0" />
+          <span className="flex-1 text-sm font-medium text-slate-600">
+            <strong className="text-marine">Administración</strong> · usuarios de demostración, roles y datos DEMO para presentar el modelo
+          </span>
+          <ArrowRight className="w-4 h-4 text-marine" />
+        </Link>
 
         {/* Stats footer */}
         <div className="mt-12 flex flex-wrap gap-0 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">

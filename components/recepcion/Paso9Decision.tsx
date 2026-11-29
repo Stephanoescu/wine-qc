@@ -5,7 +5,6 @@ import { ClipboardCheck, Gavel, ListChecks } from "lucide-react";
 import { CHECK_FINAL } from "@/lib/config/recepcion-textos";
 import type { EstadoPaso9 } from "@/lib/recepcion/lote";
 import type { BorradorLote, EstadoLote, Motivo } from "@/lib/recepcion/tipos";
-import { ROL_ENOLOGIA } from "@/lib/config/roles";
 import { EstadoBadge, ESTILO_ESTADO } from "@/components/lote/EstadoBadge";
 import { CampoFirma } from "@/components/lote/CampoFirma";
 import { BloquePesoDisponible } from "@/components/lote/PesoDisponible";
@@ -171,11 +170,9 @@ export function FormularioFirmaDecision({
       <div className="flex flex-col gap-4 p-4 rounded-xl border border-emerald-200 bg-emerald-50/40">
         <p className="text-sm font-bold text-emerald-900">Disposición firmada que autoriza el destino</p>
         <CampoFirma
-          etiqueta="Autorizado por"
-          nombre={d.nombre}
-          rol={d.rol}
-          onNombre={(nombre) => onDecision({ nombre })}
-          onRol={(rol) => onDecision({ rol })}
+          tipo="recepcionAutorizado"
+          valor={{ nombre: d.nombre, rol: d.rol, usuarioId: d.usuarioId, fecha: d.fecha }}
+          onCambiar={(v) => onDecision({ nombre: v.nombre, rol: v.rol, usuarioId: v.usuarioId, fecha: v.fecha })}
         />
         <div className="sm:max-w-sm">
           <FormField label="Destino" required ayuda="Código o tanque">
@@ -193,12 +190,10 @@ export function FormularioFirmaDecision({
           pendientes y luego liberarlo o rechazarlo con la firma correspondiente.
         </p>
         <CampoFirma
-          etiqueta="Responsable del registro"
-          nombre={d.nombre}
-          rol={d.rol}
-          onNombre={(nombre) => onDecision({ nombre })}
-          onRol={(rol) => onDecision({ rol })}
+          tipo="recepcionResponsable"
           requerido={false}
+          valor={{ nombre: d.nombre, rol: d.rol, usuarioId: d.usuarioId, fecha: d.fecha }}
+          onCambiar={(v) => onDecision({ nombre: v.nombre, rol: v.rol, usuarioId: v.usuarioId, fecha: v.fecha })}
         />
       </div>
     );
@@ -207,11 +202,9 @@ export function FormularioFirmaDecision({
     <div className="flex flex-col gap-4 p-4 rounded-xl border border-red-200 bg-red-50/40">
       <p className="text-sm font-bold text-red-900">Confirmación de Enología</p>
       <CampoFirma
-        etiqueta="Confirmado por (Enología)"
-        nombre={d.nombre}
-        rol={ROL_ENOLOGIA}
-        rolFijo={ROL_ENOLOGIA}
-        onNombre={(nombre) => onDecision({ nombre })}
+        tipo="recepcionEnologia"
+        valor={{ nombre: d.nombre, rol: d.rol, usuarioId: d.usuarioId, fecha: d.fecha }}
+          onCambiar={(v) => onDecision({ nombre: v.nombre, rol: v.rol, usuarioId: v.usuarioId, fecha: v.fecha })}
       />
       <div className="sm:max-w-sm">
         <FormField label="Destino" required ayuda="Código, tanque o devolución">

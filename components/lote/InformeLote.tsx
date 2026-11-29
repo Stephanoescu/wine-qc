@@ -1,5 +1,6 @@
 "use client";
 
+import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
 import React from "react";
 import {
   Beaker,
@@ -148,7 +149,9 @@ export function InformeLote({ lote }: { lote: LoteV2 }) {
             <p className="text-[11px] font-bold uppercase tracking-widest text-gold-light print:text-gold-dark">
               Informe de recepción de uva
             </p>
-            <p className="text-2xl sm:text-3xl font-black font-mono mt-1 break-all">{lote.codigoLote}</p>
+            <p className="text-2xl sm:text-3xl font-black font-mono mt-1 break-all">
+              {lote.codigoLote} <EtiquetaDemo de={lote} className="text-xs!" />
+            </p>
             <p className="text-sm text-white/80 font-medium mt-1 print:text-slate-600">
               {lote.variedad} · {lote.proveedor} · {lote.origen}
             </p>

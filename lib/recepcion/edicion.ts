@@ -30,8 +30,9 @@ import {
   recalcularLote,
   textoPesoDisponible,
   type CambioSinFirma,
+  identidadDe,
 } from "./lote";
-import { BORRADOR_ESQUEMA, type BorradorLote, type ClaveParametroVisual, type LoteV2, type ParamVisualBorrador } from "./tipos";
+import { BORRADOR_ESQUEMA, type BorradorLote, type ClaveParametroVisual, type Firma, type LoteV2, type ParamVisualBorrador } from "./tipos";
 import { formatear } from "./validacion";
 
 /** Número como lo escribiría el usuario (coma decimal). */
@@ -139,6 +140,11 @@ export function loteABorrador(l: LoteV2): BorradorLote {
       rol: firma?.rol ?? l.responsableRol ?? "",
       destino: firma?.destino ?? "",
       motivo: firma?.motivo ?? "",
+      ...(firma
+        ? { ...(firma.usuarioId ? { usuarioId: firma.usuarioId } : {}), ...(firma.fecha ? { fecha: firma.fecha } : {}) }
+        : l.responsableUsuarioId
+          ? { usuarioId: l.responsableUsuarioId }
+          : {}),
     },
     edicion: { por: "", rol: "", motivo: "", trituracionInformada: false },
   };
@@ -275,6 +281,13 @@ const claveMotivo = (m: { paso: number; parametro: string; detalle: string }) =>
  * - RECHAZADO sigue RECHAZADO.
  * - Se corrigen las firmas vigentes con los datos del paso 9.
  */
+/** Firma sin el usuario (para reemplazarlo por el de la firma corregida). */
+function sinUsuario(f: Firma): Firma {
+  const { usuarioId: _u, ...resto } = f;
+  void _u;
+  return resto;
+}
+
 export function previsualizarEdicion(antes: LoteV2, b: BorradorLote, firma: FirmaEdicion, ahora: string): ResultadoEdicion {
   const reconstruido = construirLote(b, antes.id, antes.savedAt);
   const d = b.decision;
@@ -301,14 +314,22 @@ export function previsualizarEdicion(antes: LoteV2, b: BorradorLote, firma: Firm
     // Liberado con observaciones: la firma que se corrige es la de Enología (abajo); aquí solo el destino.
     lote.disposicion = antes.liberadoConObservaciones
       ? { ...lote.disposicion, destino: d.destino.trim() }
-      : { ...lote.disposicion, nombre, rol: rolDecision, destino: d.destino.trim() };
+      : { ...sinUsuario(lote.disposicion), nombre, rol: rolDecision, destino: d.destino.trim(), ...identidadDe(d, lote.disposicion.fecha) };
   }
   if ((antes.estado === "RECHAZADO" || antes.liberadoConObservaciones) && lote.enologia) {
-    lote.enologia = { ...lote.enologia, nombre, destino: d.destino.trim(), motivo: d.motivo.trim() };
+    lote.enologia = {
+      ...sinUsuario(lote.enologia),
+      nombre,
+      rol: rolDecision ?? lote.enologia.rol,
+      destino: d.destino.trim(),
+      motivo: d.motivo.trim(),
+      ...identidadDe(d, lote.enologia.fecha),
+    };
   }
   if (antes.estado === "RETENIDO") {
     lote.responsable = nombre || undefined;
     lote.responsableRol = nombre ? rolDecision : undefined;
+    lote.responsableUsuarioId = nombre ? d.usuarioId : undefined;
   }
 
   // Motivos de datos (sin la retención por edición) antes y después.

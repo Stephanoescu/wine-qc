@@ -5,6 +5,7 @@
 // Se importan también los respaldos de la versión 1 (solo lotes).
 // Sirve también para pasar los datos de un dispositivo a otro.
 // ============================================================
+import { esUsuario, getUsuarios, reemplazarUsuarios, type UsuarioDemo } from "@/lib/demo/usuarios";
 import {
   fotosDelLote,
   getEliminaciones,
@@ -23,7 +24,7 @@ import { fotosDelRegistro } from "@/lib/trituracion/edicion";
 import type { ComprobacionInicial, RegistroTrituracion, VersionTablaGaps } from "@/lib/trituracion/tipos";
 
 export const FORMATO_RESPALDO = "wine-qc-respaldo";
-export const VERSION_RESPALDO = 2;
+export const VERSION_RESPALDO = 3;
 
 export interface Respaldo {
   formato: typeof FORMATO_RESPALDO;
@@ -38,6 +39,8 @@ export interface Respaldo {
   trituraciones?: RegistroTrituracion[];
   gapsVersiones?: VersionTablaGaps[];
   comprobaciones?: ComprobacionInicial[];
+  /** Desde la versión 3: usuarios de demostración del modelo (opcional). */
+  usuarios?: UsuarioDemo[];
 }
 
 /** Respaldo parcial: solo los lotes y/o registros indicados (sin configuración ni bitácora). */
@@ -90,17 +93,17 @@ export async function crearRespaldo(
       fotos,
       trituraciones,
       ...(completo
-        ? { eliminaciones: getEliminaciones(), gapsVersiones: getVersiones(), comprobaciones: getComprobaciones() }
+        ? { eliminaciones: getEliminaciones(), gapsVersiones: getVersiones(), comprobaciones: getComprobaciones(), usuarios: getUsuarios() }
         : {}),
     },
     fotosFaltantes,
   };
 }
 
-/** wine-qc-respaldo-AAAA-MM-DD.json, o wine-qc-respaldo-<código>-AAAA-MM-DD.json para un solo lote. */
+/** viticontrol-respaldo-AAAA-MM-DD.json, o viticontrol-respaldo-<código>-AAAA-MM-DD.json para un solo lote. */
 export function nombreArchivoRespaldo(ahora = new Date(), codigoLote?: string): string {
   const codigo = codigoLote ? `${codigoLote.trim().replace(/[^\w.-]+/g, "_")}-` : "";
-  return `wine-qc-respaldo-${codigo}${fechaLocalHoy(ahora)}.json`;
+  return `viticontrol-respaldo-${codigo}${fechaLocalHoy(ahora)}.json`;
 }
 
 /** Genera el respaldo (completo o parcial) y lo descarga como archivo. */
@@ -135,7 +138,7 @@ export async function descargarRespaldo(
 // ─────────────────────────────────────────
 // Importar
 // ─────────────────────────────────────────
-const ERROR_FORMATO = "El archivo no es un respaldo válido de wine-qc.";
+const ERROR_FORMATO = "El archivo no es un respaldo válido de VitiControl-IE (o de wine-qc).";
 
 /** Lee y valida el contenido del archivo. Lanza un Error con mensaje en español si no es válido. */
 export function analizarRespaldo(texto: string): Respaldo {
@@ -172,6 +175,7 @@ export function analizarRespaldo(texto: string): Respaldo {
   const trituraciones = lista(d.trituraciones, (y): y is RegistroTrituracion => tieneId(y) && typeof (y as { loteId?: unknown }).loteId === "string");
   const gapsVersiones = lista(d.gapsVersiones, (y): y is VersionTablaGaps => tieneId(y) && typeof (y as { version?: unknown }).version === "number");
   const comprobaciones = lista(d.comprobaciones, (y): y is ComprobacionInicial => tieneId(y) && typeof (y as { grupo?: unknown }).grupo === "string");
+  const usuarios = lista(d.usuarios, esUsuario);
   return {
     formato: FORMATO_RESPALDO,
     version: d.version,
@@ -182,6 +186,7 @@ export function analizarRespaldo(texto: string): Respaldo {
     trituraciones,
     gapsVersiones,
     comprobaciones,
+    usuarios,
   };
 }
 
@@ -266,6 +271,8 @@ export interface PlanCompleto {
   };
   versiones: PlanGenerico<VersionTablaGaps>;
   comprobaciones: PlanGenerico<ComprobacionInicial>;
+  /** Usuarios de demostración: los del respaldo reemplazan a los del mismo id. */
+  usuarios: PlanGenerico<UsuarioDemo>;
 }
 
 export interface DatosActuales {
@@ -273,10 +280,30 @@ export interface DatosActuales {
   trituraciones: RegistroTrituracion[];
   versiones: VersionTablaGaps[];
   comprobaciones: ComprobacionInicial[];
+  usuarios?: UsuarioDemo[];
 }
 
 export function datosActuales(): DatosActuales {
-  return { lotes: getLotes(), trituraciones: getRegistros(), versiones: getVersiones(), comprobaciones: getComprobaciones() };
+  return { lotes: getLotes(), trituraciones: getRegistros(), versiones: getVersiones(), comprobaciones: getComprobaciones(), usuarios: getUsuarios() };
+}
+
+/** Usuarios de demostración: los del respaldo reemplazan a los del mismo id; si el resultado no tiene un Administrador activo, se dejan los actuales. */
+function fusionarUsuarios(actuales: UsuarioDemo[], entrantes: UsuarioDemo[]): PlanGenerico<UsuarioDemo> {
+  const igual = (a: UsuarioDemo, b: UsuarioDemo) => JSON.stringify(a) === JSON.stringify(b);
+  const porId = new Map(actuales.map((u) => [u.id, u]));
+  const nuevos: UsuarioDemo[] = [];
+  const actualizados: UsuarioDemo[] = [];
+  let sinCambios = 0;
+  for (const e of entrantes) {
+    const a = porId.get(e.id);
+    if (!a) nuevos.push(e);
+    else if (!igual(a, e)) actualizados.push(e);
+    else sinCambios++;
+    porId.set(e.id, e);
+  }
+  const resultado = [...porId.values()];
+  if (!resultado.some((u) => u.activo && u.roles.includes("Administrador"))) return { nuevos: [], actualizados: [], sinCambios: entrantes.length, resultado: actuales };
+  return { nuevos, actualizados, sinCambios, resultado };
 }
 
 /** Plan de importación de todo el respaldo (fusión sin duplicados, gana lo más reciente). */
@@ -303,6 +330,7 @@ export function planificarImportacionCompleta(respaldo: Respaldo, actuales: Dato
     // Las versiones aprobadas no cambian: solo se agregan las que faltan.
     versiones: fusionar(actuales.versiones, respaldo.gapsVersiones ?? [], () => ""),
     comprobaciones: fusionar(actuales.comprobaciones, respaldo.comprobaciones ?? [], (c) => c.updatedAt ?? ""),
+    usuarios: fusionarUsuarios(actuales.usuarios ?? [], respaldo.usuarios ?? []),
   };
 }
 
@@ -331,6 +359,7 @@ export async function aplicarImportacion(
     reemplazarRegistros(plan.trituraciones.resultado),
     reemplazarVersiones(plan.versiones.resultado),
     reemplazarComprobaciones(plan.comprobaciones.resultado),
+    ...(plan.usuarios.nuevos.length + plan.usuarios.actualizados.length > 0 ? [reemplazarUsuarios(plan.usuarios.resultado)] : []),
   ]) {
     if (!r.ok) return r;
   }

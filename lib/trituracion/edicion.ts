@@ -11,7 +11,7 @@ import { evaluarControl } from "./control";
 import { estadoDeCierre, estadoPasoT6 } from "./cierre";
 import { ETIQUETA_ACCION, ETIQUETA_DECISION, ETIQUETA_ESTADO, ETIQUETA_MOMENTO, ETIQUETA_ORIGEN, ETIQUETA_RESULTADO } from "./etiquetas";
 import { sellarFirmas } from "./firmas";
-import { evaluarRecipiente, NOMBRE_FRACCION } from "./registro";
+import { evaluarRecipiente, mantenimientoDe, NOMBRE_FRACCION } from "./registro";
 import type { FirmaRol, RegistroTrituracion } from "./tipos";
 
 const firmaTxt = (f: FirmaRol) => (f.nombre.trim() ? `${f.nombre}${f.rol ? ` (${f.rol})` : ""}` : "—");
@@ -27,7 +27,7 @@ export function camposRegistro(r: RegistroTrituracion): Map<string, string> {
   put("Registro A · entregado por", firmaTxt(r.recepcion.entregadoPor));
 
   put("Despalillado · atasco, ruido o vibración", siNo(r.despalillado.anomalia));
-  r.despalillado.incidencias.forEach((i, n) => put(`Incidencia ${n + 1}`, `${i.hora} · ${i.descripcion} · Mantenimiento: ${i.mantenimiento}`));
+  r.despalillado.incidencias.forEach((i, n) => put(`Incidencia ${n + 1}`, `${i.hora} · ${i.descripcion} · Mantenimiento: ${mantenimientoDe(i)}`));
 
   r.salida.controles.forEach((c, n) => {
     const partes = [

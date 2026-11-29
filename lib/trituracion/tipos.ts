@@ -17,6 +17,8 @@ export interface FirmaRol {
   nombre: string;
   rol: Rol | "";
   fecha: string;
+  /** Usuario de demostración que firmó (v3). Las firmas anteriores, escritas a mano, no lo tienen. */
+  usuarioId?: string;
 }
 
 // ─────────────────────────────────────────
@@ -33,12 +35,17 @@ export interface FilaGap {
 
 export interface VersionTablaGaps {
   id: string;
+  /** Dato de demostración (modelo): valores ficticios. */
+  demo?: boolean;
   /** Correlativo (1, 2, 3…). La vigente es la de mayor número. */
   version: number;
   filas: Record<Grupo, FilaGap>;
   equipoModelo: string;
   configuracionVersion: string;
+  /** Nombre (versiones anteriores a la v3, escrito a mano; en la v3, el de la firma). */
   responsableComprobacion: string;
+  /** Firma del responsable de comprobación (Mantenimiento o Producción/Planta). */
+  responsableFirma?: FirmaRol;
   aprobacion: FirmaRol;
   creadaEn: string;
   /** Comprobaciones del Anexo B de las que salió esta versión. */
@@ -102,8 +109,10 @@ export interface Incidencia {
   id: string;
   hora: string;
   descripcion: string;
-  /** Mantenimiento que intervino (nombre). */
+  /** Mantenimiento que intervino (nombre; en la v3, el de la firma). */
   mantenimiento: string;
+  /** Firma de Mantenimiento (v3). */
+  firmaMantenimiento?: FirmaRol;
 }
 
 export interface ControlSalida {

@@ -1,5 +1,6 @@
 "use client";
 
+import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
 import React, { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Plus, Search, Settings2 } from "lucide-react";
@@ -131,7 +132,9 @@ function Contenido() {
                   className="flex items-center gap-3 px-4 sm:px-6 py-3 hover:bg-slate-50"
                 >
                   <div className="flex-1 min-w-0">
-                    <p className="font-mono text-sm font-bold text-marine truncate">{l.codigoLote}</p>
+                    <p className="font-mono text-sm font-bold text-marine truncate">
+                      {l.codigoLote} <EtiquetaDemo de={l} />
+                    </p>
                     <p className="text-xs font-medium text-slate-500 truncate">
                       {l.variedad} · {l.proveedor} · {fechaCorta(l.fecha)}
                     </p>
@@ -178,7 +181,9 @@ function Contenido() {
               <li key={r.id}>
                 <Link href={enlaceRegistro(r)} className="flex items-center gap-3 px-4 sm:px-6 py-3 hover:bg-slate-50">
                   <div className="flex-1 min-w-0 flex flex-col gap-1">
-                    <p className="font-mono text-sm font-bold text-marine truncate">{r.codigoLote}</p>
+                    <p className="font-mono text-sm font-bold text-marine truncate">
+                      {r.codigoLote} <EtiquetaDemo de={r} />
+                    </p>
                     <p className="text-xs font-medium text-slate-500 truncate">
                       {r.entrada.variedad} · {formatear(r.entrada.pesoDisponibleKg, DECIMALES.kg)} kg de entrada · actualizado{" "}
                       {fechaHora(r.updatedAt)}

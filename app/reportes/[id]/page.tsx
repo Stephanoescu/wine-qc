@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectorUsuario } from "@/components/demo/SelectorUsuario";
 import React, { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -49,6 +50,7 @@ export default function DetalleLotePage({
             <Printer className="w-4 h-4" />
             <span className="hidden sm:inline">Imprimir / PDF</span>
           </button>
+          <SelectorUsuario />
         </div>
       </header>
 

@@ -5,8 +5,9 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Bodega Control | Poka-Yoke",
-  description: "Sistema de Control de Calidad y Recepción de Uva",
+  title: "VitiControl-IE | Viña D' Los Campos",
+  description: "Modelo de control de calidad del proceso vitivinícola: Recepción y Trituración",
+  applicationName: "VitiControl-IE",
 };
 
 export default function RootLayout({

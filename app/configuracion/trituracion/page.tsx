@@ -138,7 +138,7 @@ function Configuracion() {
 
       {/* ── Tabla vigente ── */}
       <SectionCard
-        title={vigente ? `Tabla estándar vigente · versión ${vigente.version}${conflicto ? " (número repetido)" : ""}` : "Tabla estándar vigente"}
+        title={vigente ? `Tabla estándar vigente · versión ${vigente.version}${conflicto ? " (número repetido)" : ""}${vigente.demo ? " · DEMO (valores ficticios)" : ""}` : "Tabla estándar vigente"}
         subtitle="Cada trituración guarda la versión que usó"
         icon={Settings2}
       >

@@ -5,7 +5,6 @@
 // Por cada tanda cerrada, en orden, se trituran sus grupos en la
 // secuencia P → M → G, omitiendo los de 0 kg, sin intercalar.
 // ============================================================
-import { ROL_ENOLOGIA } from "@/lib/config/roles";
 import { LIMITES_TRITURACION, SECUENCIA_TRITURACION, type Grupo } from "@/lib/config/trituracion";
 import { CHECK_ACT7, CHECK_ACT8 } from "@/lib/config/trituracion-textos";
 import { formatear, redondear, validarNumero } from "@/lib/recepcion/validacion";
@@ -131,7 +130,7 @@ export function retencionNueva(id: string, origen: Retencion["origen"], extra: P
     accion: null,
     correccion: "",
     conformidadProduccion: { nombre: "", rol: "Producción", fecha: "" },
-    disposicion: { decision: null, texto: "", firma: { ...firmaVacia(), rol: ROL_ENOLOGIA } },
+    disposicion: { decision: null, texto: "", firma: firmaVacia() },
     ...extra,
   };
 }

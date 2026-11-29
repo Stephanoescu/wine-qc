@@ -1,5 +1,6 @@
 "use client";
 
+import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
 import React, { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -171,6 +172,7 @@ function FilaLote({
         <div className="flex-1 min-w-0 flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`font-mono text-sm font-bold ${seleccionable ? "text-marine" : "text-slate-400"}`}>{f.codigoLote}</span>
+            <EtiquetaDemo de={f} />
             <EstadoBadge estado={f.estado} />
           </div>
           <p className="text-xs font-medium text-slate-500 truncate">

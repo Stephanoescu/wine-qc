@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectorUsuario } from "@/components/demo/SelectorUsuario";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -476,6 +477,7 @@ export function AsistenteRecepcion({ modo }: { modo: ModoAsistente }) {
           <span className="hidden sm:inline text-xs text-slate-500 font-mono font-medium flex-shrink-0 bg-slate-100 px-2.5 py-1 rounded-md">
             Paso {paso}/{TOTAL_PASOS}
           </span>
+          <SelectorUsuario />
         </div>
         <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-3 sm:pb-4">
           <WizardProgress steps={PASOS_ASISTENTE} currentStep={paso} onSeleccionarPaso={antes ? irA : undefined} />

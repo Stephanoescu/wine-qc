@@ -71,7 +71,10 @@ export function aprobarVersion(v: Omit<VersionTablaGaps, "version">): Resultado 
   const errores = erroresVersion(v);
   if (errores.length) return { ok: false, error: errores[0] };
   const actuales = getVersiones();
-  const nueva: VersionTablaGaps = { ...v, version: (actuales[0]?.version ?? 0) + 1 };
+  // Mismo id = misma aprobación (doble clic): no se crea otra versión.
+  const existente = actuales.find((x) => x.id === v.id);
+  if (existente) return { ok: true, version: existente };
+  const nueva: VersionTablaGaps = { ...v, version: Math.max(0, ...actuales.map((x) => x.version)) + 1 };
   const r = escribirLista(CLAVE_VERSIONES, [nueva, ...actuales]);
   return r.ok ? { ok: true, version: nueva } : r;
 }

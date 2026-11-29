@@ -42,7 +42,7 @@ export default function LandingPage() {
         <div className="flex items-center gap-4">
           <div className="h-px w-12 bg-gold/50" />
           <span className="text-xs font-semibold tracking-[0.25em] text-gold uppercase drop-shadow-md">
-            Control de Calidad · Poka-Yoke
+            VitiControl-IE · Control de Calidad
           </span>
           <div className="h-px w-12 bg-gold/50" />
         </div>

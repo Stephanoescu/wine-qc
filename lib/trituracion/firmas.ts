@@ -5,12 +5,20 @@
 // ============================================================
 import type { FirmaRol } from "./tipos";
 
-/** Objeto firma: exactamente { nombre, rol, fecha }. */
+const CLAVES_FIRMA = new Set(["nombre", "rol", "fecha", "usuarioId"]);
+
+/** Objeto firma: { nombre, rol, fecha } y, desde la v3, el usuario que firmó. */
 function esFirma(x: unknown): x is FirmaRol {
   if (typeof x !== "object" || x === null || Array.isArray(x)) return false;
   const o = x as Record<string, unknown>;
-  const claves = Object.keys(o);
-  return claves.length === 3 && typeof o.nombre === "string" && typeof o.rol === "string" && typeof o.fecha === "string";
+  return (
+    Object.keys(o).every((k) => CLAVES_FIRMA.has(k)) && typeof o.nombre === "string" && typeof o.rol === "string" && typeof o.fecha === "string"
+  );
+}
+
+/** Hay nombre de quien firmó. */
+export function firmada(f: { nombre?: string } | null | undefined): boolean {
+  return !!f?.nombre?.trim();
 }
 
 /** Nombre escrito (sin confirmar): la fecha queda vacía hasta sellarla. */

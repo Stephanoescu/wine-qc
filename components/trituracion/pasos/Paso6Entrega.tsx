@@ -3,18 +3,16 @@
 import React from "react";
 import { PackageCheck, Plus, ShieldAlert, Sparkles, Stamp, Trash2 } from "lucide-react";
 import { DECIMALES } from "@/lib/config/recepcion";
-import { ROL_ENOLOGIA } from "@/lib/config/roles";
 import { SECUENCIA_TRITURACION } from "@/lib/config/trituracion";
 import { CHECK_ACT10, CHECK_LIMPIEZA, NOTA_DISPOSICION_PORCIONES, NOTA_LIMPIEZA } from "@/lib/config/trituracion-textos";
 import { horaLocalAhora, nuevoId } from "@/lib/recepcion/borrador";
 import { formatear } from "@/lib/recepcion/validacion";
 import { calcularBalance } from "@/lib/trituracion/balance";
 import { estadoDeCierre, salidasEntregables } from "@/lib/trituracion/cierre";
-import { escribirFirma } from "@/lib/trituracion/firmas";
 import { NOMBRE_FRACCION } from "@/lib/trituracion/registro";
 import type { Entrega, RegistroTrituracion, TipoFraccion } from "@/lib/trituracion/tipos";
 import { Aviso, Checklist, FormField, NumeroInput, SectionCard, StyledInput, inputBaseClasses } from "@/components/recepcion/WizardUI";
-import { CampoFirma } from "@/components/lote/CampoFirma";
+import { CampoFirma, aFirmaRol, deFirma } from "@/components/lote/CampoFirma";
 import { EstadoRegistroBadge } from "../EstadoRegistroBadge";
 import type { Cambiar } from "../AsistenteTrituracion";
 
@@ -147,13 +145,9 @@ export function Paso6Entrega({ r, onToggle, cambiar }: { r: RegistroTrituracion;
             />
           </FormField>
           <CampoFirma
-            etiqueta="Dispuesto por"
-            nombre={e.disposicionPorciones.firma.nombre}
-            rol={ROL_ENOLOGIA}
-            rolFijo={ROL_ENOLOGIA}
-            onNombre={(n) =>
-              setEntrega((x) => ({ ...x, disposicionPorciones: { ...x.disposicionPorciones, firma: escribirFirma(x.disposicionPorciones.firma, n, ROL_ENOLOGIA) } }))
-            }
+            tipo="tritDisposicionPorciones"
+            valor={deFirma(e.disposicionPorciones.firma)}
+            onCambiar={(v) => setEntrega((x) => ({ ...x, disposicionPorciones: { ...x.disposicionPorciones, firma: aFirmaRol(v) } }))}
           />
         </div>
       </SectionCard>
@@ -163,13 +157,9 @@ export function Paso6Entrega({ r, onToggle, cambiar }: { r: RegistroTrituracion;
           <Checklist items={CHECK_LIMPIEZA} checks={r.checks} onToggle={onToggle} />
           <Aviso tono="alerta" titulo={NOTA_LIMPIEZA} />
           <CampoFirma
-            etiqueta="Responsable de la limpieza"
-            nombre={e.limpieza.responsable.nombre}
-            rol={e.limpieza.responsable.rol}
-            onNombre={(n) => setEntrega((x) => ({ ...x, limpieza: { ...x.limpieza, responsable: escribirFirma(x.limpieza.responsable, n) } }))}
-            onRol={(rol) =>
-              setEntrega((x) => ({ ...x, limpieza: { ...x.limpieza, responsable: escribirFirma(x.limpieza.responsable, x.limpieza.responsable.nombre, rol) } }))
-            }
+            tipo="tritLimpieza"
+            valor={deFirma(e.limpieza.responsable)}
+            onCambiar={(v) => setEntrega((x) => ({ ...x, limpieza: { ...x.limpieza, responsable: aFirmaRol(v) } }))}
           />
           <div className="sm:max-w-[10rem]">
             <FormField label="Hora" required>
@@ -181,13 +171,7 @@ export function Paso6Entrega({ r, onToggle, cambiar }: { r: RegistroTrituracion;
 
       <SectionCard title="Cerrar operación" subtitle="Firma de Producción" icon={Stamp}>
         <div className="flex flex-col gap-4">
-          <CampoFirma
-            etiqueta="Cierra la operación"
-            nombre={e.cierre.nombre}
-            rol="Producción"
-            rolFijo="Producción"
-            onNombre={(n) => setEntrega((x) => ({ ...x, cierre: escribirFirma(x.cierre, n, "Producción") }))}
-          />
+          <CampoFirma tipo="tritCierre" valor={deFirma(e.cierre)} onCambiar={(v) => setEntrega((x) => ({ ...x, cierre: aFirmaRol(v) }))} />
           <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-600">
             El registro quedará <EstadoRegistroBadge estado={estadoDeCierre(r)} />
           </div>

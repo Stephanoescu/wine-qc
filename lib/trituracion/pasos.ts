@@ -52,7 +52,7 @@ export function estadoPasoT2(r: RegistroTrituracion): EstadoPaso {
   if (d.anomalia === null) f.push("Indique si hubo atasco, ruido o vibración anormal");
   if (d.anomalia === true) {
     if (d.incidencias.length === 0) f.push("Registre la incidencia");
-    if (d.incidencias.some((i) => !i.hora || !i.descripcion.trim() || !i.mantenimiento.trim())) {
+    if (d.incidencias.some((i) => !i.hora || !i.descripcion.trim() || !(i.mantenimiento.trim() || i.firmaMantenimiento?.nombre.trim()))) {
       f.push("Complete hora, descripción y Mantenimiento de cada incidencia");
     }
   }

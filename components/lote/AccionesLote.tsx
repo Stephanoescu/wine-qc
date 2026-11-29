@@ -15,8 +15,8 @@ import {
   type AccionEstado,
 } from "@/lib/recepcion/lote";
 import type { LoteV2 } from "@/lib/recepcion/tipos";
-import { ROL_ENOLOGIA, type Rol } from "@/lib/config/roles";
-import { CampoFirma } from "./CampoFirma";
+import type { Rol } from "@/lib/config/roles";
+import { CampoFirma, SIN_FIRMA, type ValorFirma } from "./CampoFirma";
 import { formatear, redondear, validarNumero } from "@/lib/recepcion/validacion";
 import {
   Aviso,
@@ -65,8 +65,9 @@ function Mensaje({ error, ok }: { error: string | null; ok: string | null }) {
 function CompletarTara({ lote, onGuardar }: { lote: LoteV2; onGuardar: Guardar }) {
   const pendientes = lote.pesado.jabas.filter((j) => j.taraPendiente);
   const [taras, setTaras] = useState<Record<number, string>>({});
-  const [por, setPor] = useState("");
-  const [rol, setRol] = useState<Rol | "">("");
+  const [firma, setFirma] = useState<ValorFirma>(SIN_FIRMA);
+  const por = firma.nombre;
+  const rol = firma.rol;
   const [error, setError] = useState<string | null>(null);
 
   const evaluadas = pendientes.map((j) => ({ jaba: j, v: validarTara(taras[j.numero] ?? "", j.pesoLleno) }));
@@ -77,7 +78,7 @@ function CompletarTara({ lote, onGuardar }: { lote: LoteV2; onGuardar: Guardar }
   function guardar() {
     if (!puede) return;
     const mapa = Object.fromEntries(validas.map((e) => [e.jaba.numero, e.v.valor as number]));
-    const r = onGuardar(completarTaras(lote, mapa, { nombre: por, rol: rol as Rol }, new Date().toISOString()));
+    const r = onGuardar(completarTaras(lote, mapa, { nombre: por, rol: rol as Rol, usuarioId: firma.usuarioId }, new Date().toISOString()));
     setError(r.ok ? null : r.error);
   }
 
@@ -116,7 +117,7 @@ function CompletarTara({ lote, onGuardar }: { lote: LoteV2; onGuardar: Guardar }
             </div>
           ))}
         </div>
-        <CampoFirma etiqueta="Registrado por" nombre={por} rol={rol} onNombre={setPor} onRol={setRol} />
+        <CampoFirma tipo="registradoPor" valor={firma} onCambiar={setFirma} />
         <Mensaje error={error} ok={null} />
         <button type="button" disabled={!puede} onClick={guardar} className={`${botonPrimario} self-start`}>
           Guardar tara{validas.length > 1 ? "s" : ""}
@@ -136,8 +137,9 @@ function CompletarAcidez({ lote, onGuardar }: { lote: LoteV2; onGuardar: Guardar
   const [puntoFinal, setPuntoFinal] = useState(a.puntoFinal);
   const [valor, setValor] = useState(a.valor === null ? "" : String(a.valor).replace(".", ","));
   const [confirmado, setConfirmado] = useState<boolean | null>(null);
-  const [por, setPor] = useState("");
-  const [rol, setRol] = useState<Rol | "">("");
+  const [firma, setFirma] = useState<ValorFirma>(SIN_FIRMA);
+  const por = firma.nombre;
+  const rol = firma.rol;
   const [error, setError] = useState<string | null>(null);
 
   const v = validarNumero(valor, LIMITES_ENTRADA.acidezGL);
@@ -147,7 +149,7 @@ function CompletarAcidez({ lote, onGuardar }: { lote: LoteV2; onGuardar: Guardar
   function guardar() {
     if (!puede || v.valor === null) return;
     const r = onGuardar(
-      completarAcidez(lote, { metodo, puntoFinal, valor: v.valor, confirmadoPorLab: fuera ? confirmado === true : undefined }, { nombre: por, rol: rol as Rol }, new Date().toISOString()),
+      completarAcidez(lote, { metodo, puntoFinal, valor: v.valor, confirmadoPorLab: fuera ? confirmado === true : undefined }, { nombre: por, rol: rol as Rol, usuarioId: firma.usuarioId }, new Date().toISOString()),
     );
     setError(r.ok ? null : r.error);
   }
@@ -186,7 +188,7 @@ function CompletarAcidez({ lote, onGuardar }: { lote: LoteV2; onGuardar: Guardar
             <SiNo pregunta={PREGUNTA_ACIDEZ_CONFIRMADA} value={confirmado} onChange={setConfirmado} etiquetaSi="Sí, lo confirmó" etiquetaNo="Aún no" />
           </div>
         )}
-        <CampoFirma etiqueta="Registrado por" nombre={por} rol={rol} onNombre={setPor} onRol={setRol} />
+        <CampoFirma tipo="registradoPor" valor={firma} onCambiar={setFirma} />
         <Mensaje error={error} ok={null} />
         <button type="button" disabled={!puede} onClick={guardar} className={`${botonPrimario} self-start`}>
           Guardar acidez
@@ -208,14 +210,14 @@ const ETIQUETA_ACCION: Record<AccionEstado, string> = {
 function CambiarEstado({ lote, onGuardar }: { lote: LoteV2; onGuardar: Guardar }) {
   const disponibles = accionesDisponibles(lote);
   const [accion, setAccion] = useState<AccionEstado | null>(null);
-  const [nombre, setNombre] = useState("");
-  const [rolFirma, setRolFirma] = useState<Rol | "">("");
+  const [firma, setFirma] = useState<ValorFirma>(SIN_FIRMA);
   const [destino, setDestino] = useState("");
   const [motivo, setMotivo] = useState("");
   const [destinoVerificado, setDestinoVerificado] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const errores = accion ? validarFirmaAccion(accion, { nombre, rol: rolFirma, destino, motivo }) : {};
+  const datos = { ...firma, destino, motivo };
+  const errores = accion ? validarFirmaAccion(accion, datos) : {};
   const requiereVerificacion = accion === "liberar" || accion === "liberarConObservaciones";
   const puede = accion !== null && Object.keys(errores).length === 0 && (!requiereVerificacion || destinoVerificado);
 
@@ -227,7 +229,7 @@ function CambiarEstado({ lote, onGuardar }: { lote: LoteV2; onGuardar: Guardar }
         : `¿Confirmar la LIBERACIÓN del lote ${lote.codigoLote} hacia «${destino.trim()}»?`;
     if (!confirm(texto)) return;
     try {
-      const r = onGuardar(cambiarEstado(lote, accion, { nombre, rol: rolFirma, destino, motivo }, new Date().toISOString()));
+      const r = onGuardar(cambiarEstado(lote, accion, datos, new Date().toISOString()));
       setError(r.ok ? null : r.error);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo cambiar el estado.");
@@ -271,14 +273,7 @@ function CambiarEstado({ lote, onGuardar }: { lote: LoteV2; onGuardar: Guardar }
         {accion && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl border border-slate-200 bg-slate-50">
             <div className="sm:col-span-2">
-              <CampoFirma
-                etiqueta={conEnologia ? "Confirmado por (Enología)" : "Autorizado por"}
-                nombre={nombre}
-                rol={conEnologia ? ROL_ENOLOGIA : rolFirma}
-                rolFijo={conEnologia ? ROL_ENOLOGIA : undefined}
-                onNombre={setNombre}
-                onRol={setRolFirma}
-              />
+              <CampoFirma tipo={conEnologia ? "recepcionEnologia" : "recepcionAutorizado"} valor={firma} onCambiar={setFirma} />
             </div>
             <FormField label="Destino" required ayuda="Código o tanque">
               <StyledInput value={destino} onChange={(e) => setDestino(e.target.value)} />

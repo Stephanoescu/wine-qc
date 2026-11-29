@@ -5,7 +5,7 @@
 // Funciones puras: la fecha y el id los pasa quien llama.
 // ============================================================
 import { DECIMALES, DESCUENTOS_PESO_DISPONIBLE, LIMITES_ENTRADA, RANGOS } from "@/lib/config/recepcion";
-import { ROL_ENOLOGIA, type Rol } from "@/lib/config/roles";
+import type { Rol } from "@/lib/config/roles";
 import { CHECK_FINAL, PARAMETROS_VISUALES } from "@/lib/config/recepcion-textos";
 import { listaCorta, porcentajeSobre, temperaturaConforme, validarTaraJaba } from "./evaluacion";
 import {
@@ -22,6 +22,7 @@ import type {
   BorradorLote,
   CambioBitacora,
   EstadoLote,
+  Firma,
   JabaPesada,
   LoteV2,
   Motivo,
@@ -354,6 +355,14 @@ export function sugerirEstado(motivos: Motivo[]): EstadoLote {
 // ─────────────────────────────────────────
 export type Decision = BorradorLote["decision"];
 
+/** Datos de la firma de una decisión (paso 9 o acciones del detalle). */
+export type DatosFirma = Pick<Decision, "nombre" | "destino" | "motivo"> & { rol?: Rol | ""; usuarioId?: string; fecha?: string };
+
+/** Fecha de la firma (la de «Firmar» o, si falta, la del guardado) y el usuario que firmó. */
+export function identidadDe(d: { usuarioId?: string; fecha?: string }, ahora: string): { fecha: string; usuarioId?: string } {
+  return { fecha: d.fecha || ahora, ...(d.usuarioId ? { usuarioId: d.usuarioId } : {}) };
+}
+
 export interface EstadoPaso9 extends EstadoPaso {
   motivos: Motivo[];
   sugerido: EstadoLote;
@@ -375,7 +384,7 @@ export function estadosPermitidos(motivos: Motivo[]): Record<EstadoLote, boolean
 /** Errores de los campos de firma según el estado. */
 export function validarFirma(
   estado: EstadoLote,
-  d: Pick<Decision, "nombre" | "destino" | "motivo"> & { rol?: Rol | "" },
+  d: DatosFirma,
 ): EstadoPaso9["errores"] {
   const e: EstadoPaso9["errores"] = {};
   const req = "Obligatorio";
@@ -432,12 +441,15 @@ export function aplicarDecision(lote: LoteV2, estado: EstadoLote, d: Decision, a
   const destino = d.destino.trim();
   const motivo = d.motivo.trim();
   const out: LoteV2 = { ...lote, estado };
-  const rol: Rol | undefined = estado === "RECHAZADO" ? ROL_ENOLOGIA : d.rol ? d.rol : undefined;
-  if (estado === "LIBERADO") out.disposicion = { nombre, rol, destino, fecha: ahora };
-  if (estado === "RECHAZADO") out.enologia = { nombre, rol, destino, motivo, fecha: ahora };
+  // v3: el rol es el de quien firma (Calidad o Enología, según la tabla de permisos).
+  const rol: Rol | undefined = d.rol ? d.rol : undefined;
+  const id = identidadDe(d, ahora);
+  if (estado === "LIBERADO") out.disposicion = { nombre, rol, destino, ...id };
+  if (estado === "RECHAZADO") out.enologia = { nombre, rol, destino, motivo, ...id };
   if (estado === "RETENIDO" && nombre) {
     out.responsable = nombre;
     if (rol) out.responsableRol = rol;
+    if (d.usuarioId) out.responsableUsuarioId = d.usuarioId;
   }
   out.historial = [
     {
@@ -464,6 +476,8 @@ export function validarTara(texto: string, pesoLleno: number) {
 export interface FirmaAccion {
   nombre: string;
   rol: Rol;
+  /** Usuario de demostración que registra. */
+  usuarioId?: string;
 }
 
 const kgTxt = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${formatear(n, DECIMALES.kg)} kg`);
@@ -561,13 +575,13 @@ export function accionesDisponibles(l: LoteV2): Record<AccionEstado, { permitido
 export function cambiarEstado(
   l: LoteV2,
   accion: AccionEstado,
-  d: Pick<Decision, "nombre" | "destino" | "motivo"> & { rol?: Rol | "" },
+  d: DatosFirma,
   ahora: string,
 ): LoteV2 {
   const disp = accionesDisponibles(l)[accion];
   if (!disp.permitido) throw new Error(disp.razon ?? "Acción no permitida");
-  const rol: Rol = accion === "liberar" ? d.rol || "Producción" : ROL_ENOLOGIA;
-  const firma = { nombre: d.nombre.trim(), rol, destino: d.destino.trim(), fecha: ahora };
+  const rol: Rol | undefined = d.rol || undefined;
+  const firma: Firma = { nombre: d.nombre.trim(), rol, destino: d.destino.trim(), ...identidadDe(d, ahora) };
   const motivo = d.motivo.trim();
   // La nueva decisión firmada cierra la retención por edición posterior.
   if (l.retenidoPorEdicion) l = recalcularLote({ ...l, retenidoPorEdicion: undefined });
@@ -589,18 +603,25 @@ export function cambiarEstado(
 /** Validación de la firma de una acción del detalle. */
 export function validarFirmaAccion(
   accion: AccionEstado,
-  d: Pick<Decision, "nombre" | "destino" | "motivo"> & { rol?: Rol | "" },
+  d: DatosFirma,
 ) {
   return validarFirma(accion === "liberar" ? "LIBERADO" : "RECHAZADO", d);
 }
 
-export function conHistorial(l: LoteV2, firma: { nombre: string; rol?: Rol }, ahora: string, nota: string): LoteV2 {
+export function conHistorial(l: LoteV2, firma: { nombre: string; rol?: Rol; usuarioId?: string }, ahora: string, nota: string): LoteV2 {
   return {
     ...l,
     updatedAt: ahora,
     historial: [
       ...l.historial,
-      { estado: l.estado, fecha: ahora, por: firma.nombre.trim() || "—", ...(firma.rol ? { rol: firma.rol } : {}), nota },
+      {
+        estado: l.estado,
+        fecha: ahora,
+        por: firma.nombre.trim() || "—",
+        ...(firma.rol ? { rol: firma.rol } : {}),
+        ...(firma.usuarioId ? { usuarioId: firma.usuarioId } : {}),
+        nota,
+      },
     ],
   };
 }

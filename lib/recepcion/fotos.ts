@@ -57,6 +57,13 @@ export async function obtenerFoto(id: string): Promise<Blob | null> {
   return r instanceof Blob ? r : null;
 }
 
+/** Borra todas las fotos de este navegador («Borrar todo»). */
+export async function borrarTodasLasFotos(): Promise<void> {
+  await transaccion("readwrite", (s) => {
+    s.clear();
+  });
+}
+
 export async function borrarFotos(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await transaccion("readwrite", (s) => {

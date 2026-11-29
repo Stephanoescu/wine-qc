@@ -1,0 +1,70 @@
+// ============================================================
+// Permisos por rol (tabla aprobada en la Fase 0 del plan v3-modelo).
+// Es un MODELO: los permisos se demuestran deshabilitando, con su
+// motivo, lo que el usuario de demostración activo no puede hacer.
+// No hay seguridad real (no hay servidor ni contraseñas).
+// ============================================================
+import { textoRoles, type RolUsuario } from "./roles";
+
+export interface ReglaFirma {
+  etiqueta: string;
+  /** Roles aceptados; "cualquiera" = cualquier rol del usuario. */
+  roles: readonly RolUsuario[] | "cualquiera";
+}
+
+const CALIDAD_ENOLOGIA = ["Calidad", "Enología"] as const;
+const PRODUCCION = ["Producción/Planta"] as const;
+const MANTENIMIENTO = ["Mantenimiento"] as const;
+const OPERARIO_PRODUCCION = ["Operario/a", "Producción/Planta"] as const;
+
+export const FIRMAS = {
+  // Recepción
+  recepcionAutorizado: { etiqueta: "Autorizado por", roles: CALIDAD_ENOLOGIA },
+  recepcionEnologia: { etiqueta: "Confirmado por (Enología)", roles: CALIDAD_ENOLOGIA },
+  recepcionResponsable: { etiqueta: "Responsable del registro", roles: "cualquiera" },
+  // Comunes
+  registradoPor: { etiqueta: "Registrado por", roles: "cualquiera" },
+  editadoPor: { etiqueta: "Editado por", roles: "cualquiera" },
+  // Trituración
+  tritRecibe: { etiqueta: "Responsable que recibe", roles: OPERARIO_PRODUCCION },
+  tritEntregadoPor: { etiqueta: "Entregado por", roles: ["Recepción"] },
+  tritIncidencia: { etiqueta: "Mantenimiento que intervino", roles: MANTENIMIENTO },
+  tritVerificaSalida: { etiqueta: "Producción verifica la salida", roles: PRODUCCION },
+  tritGap: { etiqueta: "Mantenimiento que aplicó el gap", roles: MANTENIMIENTO },
+  tritAjusteGap: { etiqueta: "Mantenimiento que ajustó", roles: MANTENIMIENTO },
+  tritConformidad: { etiqueta: "Conformidad de Producción", roles: PRODUCCION },
+  tritDisposicionRetenido: { etiqueta: "Dispuesto por", roles: CALIDAD_ENOLOGIA },
+  tritDisposicionPorciones: { etiqueta: "Dispuesto por", roles: CALIDAD_ENOLOGIA },
+  tritLimpieza: { etiqueta: "Responsable de la limpieza", roles: OPERARIO_PRODUCCION },
+  tritCierre: { etiqueta: "Cierra la operación", roles: PRODUCCION },
+  // Configuración de gaps
+  gapsAprobacion: { etiqueta: "Aprobado por", roles: ["Enología", "Producción/Planta"] },
+  gapsResponsable: { etiqueta: "Responsable de comprobación", roles: ["Mantenimiento", "Producción/Planta"] },
+  comprobacionMantenimiento: { etiqueta: "Responsable de Mantenimiento", roles: MANTENIMIENTO },
+} as const satisfies Record<string, ReglaFirma>;
+
+export type TipoFirma = keyof typeof FIRMAS;
+
+/** Acciones que no son firmas. */
+export const ACCIONES = {
+  administrar: ["Administrador"],
+  aprobarGaps: FIRMAS.gapsAprobacion.roles,
+} as const satisfies Record<string, readonly RolUsuario[]>;
+
+/** Roles del usuario que valen para una firma. */
+export function rolesValidos(regla: ReglaFirma, rolesUsuario: readonly RolUsuario[]): RolUsuario[] {
+  if (regla.roles === "cualquiera") return [...rolesUsuario];
+  const permitidos = regla.roles as readonly RolUsuario[];
+  return rolesUsuario.filter((r) => permitidos.includes(r));
+}
+
+/** ¿Alguno de los roles permite la acción? */
+export function puede(roles: readonly RolUsuario[], permitidos: readonly RolUsuario[]): boolean {
+  return roles.some((r) => permitidos.includes(r));
+}
+
+/** «Requiere rol Calidad o Enología» */
+export function motivoSinRol(regla: ReglaFirma | readonly RolUsuario[]): string {
+  const roles = Array.isArray(regla) ? regla : (regla as ReglaFirma).roles;
+  return roles === "cualquiera" ? "Elija un usuario de demostración" : `Requiere rol ${textoRoles(roles as readonly string[])}`;
+}

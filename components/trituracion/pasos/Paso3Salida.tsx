@@ -4,11 +4,10 @@ import React from "react";
 import { CircleStop, Eye, RotateCw } from "lucide-react";
 import { AVISO_DETENER_SALIDA, AVISO_FRUTA_ROTA, CHECK_ACT3, CRITERIO_ACT3 } from "@/lib/config/trituracion-textos";
 import { horaLocalAhora, nuevoId } from "@/lib/recepcion/borrador";
-import { escribirFirma } from "@/lib/trituracion/firmas";
 import { controlSalidaVacio } from "@/lib/trituracion/registro";
 import type { ControlSalida, RegistroTrituracion } from "@/lib/trituracion/tipos";
 import { Aviso, BadgeConformidad, Checklist, FormField, SectionCard, SiNo, StyledInput, inputBaseClasses } from "@/components/recepcion/WizardUI";
-import { CampoFirma } from "@/components/lote/CampoFirma";
+import { CampoFirma, aFirmaRol, deFirma } from "@/components/lote/CampoFirma";
 import { FotosCampo } from "@/components/lote/FotosCampo";
 import { GaleriaFotos } from "@/components/lote/FotoMiniatura";
 import type { Cambiar } from "../AsistenteTrituracion";
@@ -157,11 +156,10 @@ export function Paso3Salida({
               <div className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-col gap-2">
                 <p className="text-sm font-bold text-marine">Producción verifica la salida tras la intervención</p>
                 <CampoFirma
-                  etiqueta="Verificado por"
-                  nombre={actual.verificaProduccion.nombre}
-                  rol="Producción"
-                  rolFijo="Producción"
-                  onNombre={(nombre) => setControl(actual.id, (c) => ({ ...c, verificaProduccion: escribirFirma(c.verificaProduccion, nombre, "Producción") }))}
+                  tipo="tritVerificaSalida"
+                  etiqueta="Verificado por (Producción)"
+                  valor={deFirma(actual.verificaProduccion)}
+                  onCambiar={(v) => setControl(actual.id, (c) => ({ ...c, verificaProduccion: aFirmaRol(v) }))}
                 />
               </div>
             )}

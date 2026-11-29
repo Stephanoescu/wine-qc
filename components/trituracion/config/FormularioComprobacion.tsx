@@ -19,10 +19,10 @@ import { nuevoId } from "@/lib/recepcion/borrador";
 import { formatear, validarNumero } from "@/lib/recepcion/validacion";
 import { controlVacio, evaluarControl } from "@/lib/trituracion/control";
 import { saveComprobacion } from "@/lib/trituracion/config-gaps";
-import { escribirFirma, sellarFirmas } from "@/lib/trituracion/firmas";
+import { firmada, sellarFirmas } from "@/lib/trituracion/firmas";
 import type { ComprobacionInicial, ControlApertura, IntentoComprobacion } from "@/lib/trituracion/tipos";
 import { Aviso, Checklist, FormField, Interruptor, NumeroInput, SectionCard, SiNo, StyledInput, inputBaseClasses } from "@/components/recepcion/WizardUI";
-import { CampoFirma } from "@/components/lote/CampoFirma";
+import { CampoFirma, aFirmaRol, deFirma } from "@/components/lote/CampoFirma";
 import { BadgeResultadoControl, ControlAperturaForm } from "../ControlAperturaForm";
 
 function intentoNuevo(previo?: IntentoComprobacion, gapInicial?: { gapRealMm: string; posicion: string }): IntentoComprobacion {
@@ -47,7 +47,7 @@ function faltantes(c: ComprobacionInicial): string[] {
   if (!g.posicion.trim()) f.push("Posición de referencia");
   if (validarNumero(g.masaKg, LIMITES_TRITURACION.masaPorcionKg).valor === null) f.push("Masa de la porción");
   if (g.alimentacionEstable === null) f.push("¿Alimentación estable?");
-  if (!g.mantenimiento.nombre.trim()) f.push("Mantenimiento responsable");
+  if (!firmada(g.mantenimiento)) f.push("Mantenimiento responsable");
   return f;
 }
 
@@ -176,11 +176,9 @@ export function FormularioComprobacion({
                 <Aviso tono="alerta" titulo="Documente la corrección necesaria antes de continuar." />
               )}
               <CampoFirma
-                etiqueta="Responsable de Mantenimiento"
-                nombre={c.gapInicial.mantenimiento.nombre}
-                rol="Mantenimiento"
-                rolFijo="Mantenimiento"
-                onNombre={(nombre) => setGap({ mantenimiento: escribirFirma(c.gapInicial.mantenimiento, nombre, "Mantenimiento") })}
+                tipo="comprobacionMantenimiento"
+                valor={deFirma(c.gapInicial.mantenimiento)}
+                onCambiar={(v) => setGap({ mantenimiento: aFirmaRol(v) })}
               />
             </fieldset>
           </SectionCard>

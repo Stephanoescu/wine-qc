@@ -1,18 +1,11 @@
 "use client";
 
 import React from "react";
-import { ROL_ENOLOGIA } from "@/lib/config/roles";
 import { ETIQUETA_ACCION } from "@/lib/trituracion/etiquetas";
-import { escribirFirma } from "@/lib/trituracion/firmas";
 import { faltantesRetencion } from "@/lib/trituracion/proceso";
-import type { FirmaRol, Retencion } from "@/lib/trituracion/tipos";
+import type { Retencion } from "@/lib/trituracion/tipos";
 import { Aviso, FormField, NumeroInput, StyledInput, inputBaseClasses } from "@/components/recepcion/WizardUI";
-import { CampoFirma } from "@/components/lote/CampoFirma";
-
-/** Nombre escrito: la fecha se registra al confirmar (pasar de paso o pulsar la acción). */
-export function firmar(f: FirmaRol, nombre: string, rol = f.rol): FirmaRol {
-  return escribirFirma(f, nombre, rol);
-}
+import { CampoFirma, SIN_FIRMA, aFirmaRol, deFirma } from "@/components/lote/CampoFirma";
 
 const ACCIONES = (["revision", "ajuste_gap", "detener"] as const).map((v) => ({ v, t: ETIQUETA_ACCION[v] }));
 
@@ -106,24 +99,16 @@ export function RetencionForm({
                 </FormField>
               </div>
               <CampoFirma
-                etiqueta="Mantenimiento que ajustó"
-                nombre={rt.ajusteGap.mantenimiento.nombre}
-                rol="Mantenimiento"
-                rolFijo="Mantenimiento"
-                onNombre={(n) => set({ ajusteGap: { ...rt.ajusteGap!, mantenimiento: firmar(rt.ajusteGap!.mantenimiento, n, "Mantenimiento") } })}
+                tipo="tritAjusteGap"
+                valor={deFirma(rt.ajusteGap.mantenimiento)}
+                onCambiar={(v) => set({ ajusteGap: { ...rt.ajusteGap!, mantenimiento: aFirmaRol(v) } })}
               />
             </div>
           )}
         </>
       )}
 
-      <CampoFirma
-        etiqueta="Conformidad de Producción"
-        nombre={rt.conformidadProduccion.nombre}
-        rol="Producción"
-        rolFijo="Producción"
-        onNombre={(n) => set({ conformidadProduccion: firmar(rt.conformidadProduccion, n, "Producción") })}
-      />
+      <CampoFirma tipo="tritConformidad" valor={deFirma(rt.conformidadProduccion)} onCambiar={(v) => set({ conformidadProduccion: aFirmaRol(v) })} />
 
       <div className="flex flex-col gap-3 p-3 rounded-xl border border-slate-200 bg-white">
         <p className="text-sm font-bold text-marine">Disposición de Calidad o Enología para el material retenido</p>
@@ -141,7 +126,7 @@ export function RetencionForm({
               aria-checked={rt.disposicion.decision === v}
               onClick={() =>
                 rt.disposicion.decision !== v &&
-                set({ disposicion: { ...rt.disposicion, decision: v, firma: { ...rt.disposicion.firma, fecha: "" } } })
+                set({ disposicion: { ...rt.disposicion, decision: v, firma: aFirmaRol(SIN_FIRMA) } })
               }
               className={`px-3 py-2.5 rounded-xl border-2 text-sm font-bold ${rt.disposicion.decision === v ? cls : "border-slate-200 bg-white text-slate-500"}`}
             >
@@ -157,11 +142,9 @@ export function RetencionForm({
           />
         </FormField>
         <CampoFirma
-          etiqueta="Dispuesto por"
-          nombre={rt.disposicion.firma.nombre}
-          rol={ROL_ENOLOGIA}
-          rolFijo={ROL_ENOLOGIA}
-          onNombre={(n) => set({ disposicion: { ...rt.disposicion, firma: firmar(rt.disposicion.firma, n, ROL_ENOLOGIA) } })}
+          tipo="tritDisposicionRetenido"
+          valor={deFirma(rt.disposicion.firma)}
+          onCambiar={(v) => set({ disposicion: { ...rt.disposicion, firma: aFirmaRol(v) } })}
         />
       </div>
 

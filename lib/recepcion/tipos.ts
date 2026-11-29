@@ -68,6 +68,8 @@ export interface Firma {
   destino: string;
   motivo?: string;
   fecha: string;
+  /** Usuario de demostración que firmó (v3). Las firmas anteriores, escritas a mano, no lo tienen. */
+  usuarioId?: string;
 }
 
 export interface EntradaHistorial {
@@ -101,6 +103,8 @@ export interface PesoDisponible {
 export interface LoteV2 {
   version: 2;
   id: string;
+  /** Dato de demostración (modelo): se muestra con la etiqueta DEMO. */
+  demo?: boolean;
   codigoLote: string;
   proveedor: string;
   origen: string;
@@ -147,6 +151,7 @@ export interface LoteV2 {
   /** RETENIDO en el asistente: quién registró (opcional). */
   responsable?: string;
   responsableRol?: Rol;
+  responsableUsuarioId?: string;
   /** Un lote LIBERADO pasó a RETENIDO por una edición posterior; requiere nueva decisión firmada. */
   retenidoPorEdicion?: { fecha: string; por: string; rol: Rol; motivo: string };
   pesoDisponible: PesoDisponible;
@@ -286,7 +291,17 @@ export interface BorradorLote {
    * según el estado: LIBERADO → Autorizado por + Destino; RECHAZADO →
    * Confirmado por (Enología) + Motivo + Destino; RETENIDO → responsable opcional.
    */
-  decision: { estado: EstadoLote | null; nombre: string; rol: Rol | ""; destino: string; motivo: string };
+  decision: {
+    estado: EstadoLote | null;
+    nombre: string;
+    rol: Rol | "";
+    destino: string;
+    motivo: string;
+    /** Usuario de demostración que firmó (v3). */
+    usuarioId?: string;
+    /** Hora de la firma (v3: al pulsar «Firmar»). */
+    fecha?: string;
+  };
   /** Solo en modo edición: firma de quien edita. */
   edicion?: { por: string; rol: Rol | ""; motivo: string; trituracionInformada: boolean };
 }
