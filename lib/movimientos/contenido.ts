@@ -48,6 +48,28 @@ export function contenidoTanque(tanqueId: string, todos: Movimiento[]): Contenid
   return { litros: Math.max(0, total), lotes: [...lotes.values()], negativo };
 }
 
+/**
+ * Litros documentados de cada lote presente (desde el último vaciado). Solo se
+ * separan los movimientos de un único lote; si alguno mezcla lotes, ese lote queda
+ * con null (no se reparte por suposición).
+ */
+export function litrosPorLote(tanqueId: string, todos: Movimiento[]): Map<string, number | null> {
+  let total = 0;
+  let porLote = new Map<string, number | null>();
+  for (const m of movimientosDe(tanqueId, todos)) {
+    if (m.anulado) continue;
+    const e = efecto(m);
+    total = redondear(total + e, 3);
+    if (m.lotes.length === 1) {
+      const id = m.lotes[0].loteId;
+      const previo = porLote.has(id) ? porLote.get(id)! : 0;
+      porLote.set(id, previo === null ? null : redondear(previo + e, 3));
+    } else for (const l of m.lotes) porLote.set(l.loteId, null);
+    if (total <= EPS) porLote = new Map();
+  }
+  return porLote;
+}
+
 /** Litros libres = límite real − contenido (null si el límite real no está acreditado). */
 export function litrosLibres(t: Tanque, contenidoL: number): number | null {
   const limite = litrosTexto(t.limiteRealL);

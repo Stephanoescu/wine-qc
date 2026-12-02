@@ -16,8 +16,8 @@ import type { FirmaRol } from "@/lib/trituracion/tipos";
 export interface CampoPerfil {
   clave: string;
   etiqueta: string;
-  /** «duracion»: se ingresa en horas y minutos y se guarda en minutos. */
-  tipo: "numero" | "minutos" | "duracion" | "texto";
+  /** «duracion»: se ingresa en horas y minutos y se guarda en minutos. «sino»: «Sí» o «No». */
+  tipo: "numero" | "minutos" | "duracion" | "texto" | "sino";
   unidad?: string;
   /** Requerido para aprobar (vacío = «Parámetros por completar»). */
   requerido: boolean;
@@ -89,6 +89,7 @@ export interface PerfilUsado {
 // ─────────────────────────────────────────
 function valorValido(c: CampoPerfil, texto: string): boolean {
   if (c.tipo === "texto") return texto.trim() !== "";
+  if (c.tipo === "sino") return texto === "Sí" || texto === "No";
   return validarNumero(texto, { min: c.min ?? 0, max: c.max, entero: c.tipo === "minutos" || c.tipo === "duracion" }).valor !== null;
 }
 

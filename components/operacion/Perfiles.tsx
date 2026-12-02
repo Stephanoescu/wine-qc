@@ -121,6 +121,18 @@ export function EditorPerfil({ def, inicial, onCambio }: { def: DefinicionPerfil
                 onChange={(e) => setValor(c.clave, e.target.value)}
                 className={`${inputBaseClasses} resize-y disabled:bg-slate-50 disabled:text-slate-600`}
               />
+            ) : c.tipo === "sino" ? (
+              <select
+                aria-label={c.etiqueta}
+                disabled={!editable}
+                value={p.valores[c.clave] ?? ""}
+                onChange={(e) => setValor(c.clave, e.target.value)}
+                className={`${inputBaseClasses} py-2! disabled:bg-slate-50 disabled:text-slate-600`}
+              >
+                <option value="">Por definir</option>
+                <option value="Sí">Sí</option>
+                <option value="No">No</option>
+              </select>
             ) : c.tipo === "duracion" ? (
               <CampoDuracion deshabilitado={!editable} valor={p.valores[c.clave] ?? ""} onCambiar={(v) => setValor(c.clave, v)} />
             ) : (

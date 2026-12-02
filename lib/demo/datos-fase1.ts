@@ -110,7 +110,7 @@ export function catalogosDemo(ahora: string, hoy = fechaLocalHoy()): Resultado {
     ponerDemo("tanques", [
       tanque(1, "maceracion", "10000", "8500"),
       tanque(2, "maceracion", "10000", "8500"),
-      tanque(3, "fermentacion", "12000", "10500"),
+      tanque(3, "maceracion", "12000", "10500"),
       tanque(4, "fermentacion", "12000", "10500"),
       tanque(5, "almacenamiento", "5000", "4800"),
     ]),

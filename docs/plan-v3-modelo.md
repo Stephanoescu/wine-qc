@@ -159,11 +159,17 @@ Los bocetos son **referencia visual**. Sus valores son ficticios y **nunca** se 
   - "Registrar señal";
   - **importación CSV** de históricos (sin inventar duraciones).
 
-### Sub-fases sugeridas
-- **2a:** perfiles de maceración, pantallas 01–03.
-- **2b:** pantallas 04–05, el reloj, los controles y las alertas en la app.
-- **2c:** pantallas 06–07, el metanol y el informe.
+### Sub-fases (reordenadas el 2026-12-02)
+- **2a (hecha):** perfiles de maceración, pantallas 01–03.
+- **2b (hecha):**
+  - pantallas 04–07 hasta la evaluación de Calidad: inicio y carga, vigilancia básica (reloj, controles de temperatura, prealerta en pantalla), separación con fin físico y evaluación;
+  - el fin físico genera los movimientos de vaciado: litros de líquido declarados (salida del tanque y entrada al receptor con el lote) y, con «Separación completa = Sí», el resto como «Salida de sólidos» con destino y responsable;
+  - «Conforme» queda bloqueado con cualquier desviación o incidencia de la ficha, aunque esté cerrada (lo correcto es «Desviación evaluada»);
+  - datos DEMO: A (DEMO-004, 370 min, Conforme), B (DEMO-005, 385 min, «Atraso», pendiente y retener) y C (DEMO-006, en contacto con el reloj corriendo).
+- **2c:** alertas completas (centro de avisos, sonido, notificación, estados emitida / vista / atendida), seguimiento del metanol, informe imprimible y CSV, y enmiendas.
 - **2d:** la vista SPC.
+
+**Prioridad acordada para la tesis:** antes de la 2c se adelantan las pantallas clave de Dosificación y de Trasiego, con datos DEMO terminados y capturas a 1200 px (ver Fases 3 y 4).
 
 ### Pruebas
 Las de la tabla "Pruebas mínimas antes de entregar" de la guía, con estos ejemplos:

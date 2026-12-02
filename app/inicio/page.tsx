@@ -170,11 +170,11 @@ export default function InicioPage() {
             badge="Nuevo"
           />
           <ProcedimientoCard
-            href="#"
+            href="/dosificacion"
             icon={FlaskConical}
             title="Dosificación de correctores de acidez"
             description="Análisis, decisión de Enología, ensayo por incrementos, orden autorizada, pesaje, incorporación y control posterior."
-            disabled
+            badge="Nuevo"
           />
           <ProcedimientoCard
             href="#"

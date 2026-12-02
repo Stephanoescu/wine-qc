@@ -30,6 +30,7 @@ import { USUARIOS_POR_DEFECTO, getUsuarios, reemplazarUsuarios, type UsuarioDemo
 import { catalogosDemo, trituracionDemo } from "./datos-fase1";
 import { perfilMaceracionDemo } from "./datos-fase2";
 import { maceracionDemo, type GuionMaceracion } from "./datos-fase2b";
+import { dosificacionesDemo, perfilDosificacionDemo } from "./datos-fase3";
 import { aISO, ahoraLocal, aMinutos, deMinutos, sumarMinutos } from "@/lib/maceracion/tiempo";
 
 export const MARCA_DEMO = "DEMO — valores ficticios";
@@ -127,6 +128,8 @@ export interface ResumenDemo {
   perfilMaceracion: "creado" | "ya_estaba" | "omitido";
   /** Maceraciones DEMO A, B y C (2b): creadas, ya estaban o el error. */
   maceraciones: string;
+  /** Perfil PD-001 y operaciones DOS-0001 (orden autorizada) y DOS-0002 (en análisis). */
+  dosificaciones: string;
 }
 
 /**
@@ -137,6 +140,8 @@ export interface ResumenDemo {
  * - DEMO-004: LIBERADO, triturado y entregado a T-01 hace dos días (maceración A: 370 min, Conforme);
  * - DEMO-005: LIBERADO, triturado y entregado a T-02 ayer (maceración B: 385 min, evaluación pendiente);
  * - DEMO-006: LIBERADO, triturado y entregado a T-01 hoy (maceración C: en contacto, el reloj corre);
+ * - DEMO-007, DEMO-008 y DEMO-009: triturados hace dos días y entregados a T-03 (500 L cada uno = 1 500 L);
+ * - Dosificación: PD-001 v1 DEMO, DOS-0001 (T-03, orden autorizada) y DOS-0002 (T-01, en análisis);
  * - catálogos DEMO: tanques T-01 a T-05, equipos, instrumentos, producto y campaña;
  * - perfil de maceración PM-001 v1 aprobado (DEMO);
  * - tabla de gaps aprobada «DEMO — valores ficticios» (solo si no hay otra tabla).
@@ -150,6 +155,9 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
   // C: unas 3 h antes de ahora (redondeado a 5 min), así el reloj ya corre.
   const inicioC = deMinutos(Math.floor(aMinutos(local)! / 5) * 5 - 180);
   const recibido = (inicio: string) => aISO(sumarMinutos(inicio, -240));
+  // Dosificación: tres lotes entregados a T-03 hace dos días; DOS-0001 ayer.
+  const entregaT03 = ["06:00", "07:30", "09:00"].map((h) => sumarMinutos(`${hoy}T${h}`, -2 * 24 * 60));
+  const inicioDos1 = sumarMinutos(`${hoy}T08:10`, -24 * 60);
   const lotes = [
     loteDemo(
       { codigo: "DEMO-001", jabas: 40, lleno: "22,5", tara: "1,5", brix: ["21,5", "21,8", "22"], ph: ["3,30", "3,32"], acidez: "6,8" },
@@ -196,6 +204,14 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
       { usuarioId: "demo-calidad", rol: "Calidad", destino: "DEMO — Trituración" },
       recibido(inicioC),
     ),
+    ...(["007", "008", "009"] as const).map((n, k) =>
+      loteDemo(
+        { codigo: `DEMO-${n}`, jabas: 30, lleno: ["22,5", "22,6", "22,4"][k], tara: "1,5", brix: ["21,9", "22", "22,2"], ph: ["3,30", "3,31"], acidez: ["6,8", "6,9", "7,0"][k] },
+        "LIBERADO",
+        { usuarioId: "demo-calidad", rol: "Calidad", destino: "DEMO — Trituración" },
+        recibido(entregaT03[k]),
+      ),
+    ),
   ];
   for (const l of lotes) {
     const r = saveLote(l);
@@ -230,6 +246,9 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
     trituracionDemo(lotes[3], { id: "demo-trit-demo-004", tanqueId: "demo-tanque-t01", codigoTanque: "T-01", litros: "540", entrega: inicioA }),
     trituracionDemo(lotes[4], { id: "demo-trit-demo-005", tanqueId: "demo-tanque-t02", codigoTanque: "T-02", litros: "560", entrega: inicioB }),
     trituracionDemo(lotes[5], { id: "demo-trit-demo-006", tanqueId: "demo-tanque-t01", codigoTanque: "T-01", litros: "550", entrega: inicioC }),
+    ...[6, 7, 8].map((k, j) =>
+      trituracionDemo(lotes[k], { id: `demo-trit-${lotes[k].codigoLote.toLowerCase()}`, tanqueId: "demo-tanque-t03", codigoTanque: "T-03", litros: "500", entrega: entregaT03[j] }),
+    ),
   ];
   const fallo = trits.find((t) => !t.ok);
   const trituracion = fallo && !fallo.ok ? fallo.error : trits.some((t) => t.ok && t.creado) ? "creada" : "ya_estaba";
@@ -289,7 +308,15 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
     const error = rs.find((r) => !r.ok);
     maceraciones = error && !error.ok ? error.error : `${rs.filter((r) => r.ok && r.creada).length} creadas, ${rs.filter((r) => r.ok && !r.creada).length} ya estaban`;
   }
-  return { ok: true, resumen: { lotes: lotes.length, tablaGaps, trituracion, perfilMaceracion, maceraciones } };
+  // Dosificación (Fase 3, pantallas clave)
+  let dosificaciones = "omitidas (ya hay perfiles de Dosificación reales)";
+  const perfilDos = perfilDosificacionDemo(ahora, sumarMinutos(`${hoy}T12:00`, -7 * 24 * 60).slice(0, 10));
+  if (fallo) dosificaciones = "omitidas (falló la trituración DEMO)";
+  else if (perfilDos !== "omitido") {
+    const r = dosificacionesDemo({ inicio0001: inicioDos1, inicio0002: sumarMinutos(inicioC, 60), lote0001: lotes[6], lote0002: lotes[5] });
+    dosificaciones = r.ok ? `PD-001 ${perfilDos === "creado" ? "creado" : "ya estaba"}; ${r.creadas} operación(es) creada(s)` : r.error;
+  }
+  return { ok: true, resumen: { lotes: lotes.length, tablaGaps, trituracion, perfilMaceracion, maceraciones, dosificaciones } };
 }
 
 /** Cantidad de lotes de demostración guardados. */

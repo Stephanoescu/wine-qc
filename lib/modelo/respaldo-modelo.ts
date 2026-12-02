@@ -3,6 +3,8 @@
 // incidencias, relevos y perfiles. Se fusionan por id: entra lo que
 // no existe y, si existe, queda la versión más reciente.
 // ============================================================
+import { getDosificaciones, reemplazarDosificaciones } from "@/lib/dosificacion/almacen";
+import type { FichaDosificacion } from "@/lib/dosificacion/tipos";
 import { getMaceraciones, reemplazarMaceraciones } from "@/lib/maceracion/almacen";
 import type { Maceracion } from "@/lib/maceracion/tipos";
 import { tieneId, type Resultado } from "@/lib/almacen/local";
@@ -25,6 +27,7 @@ export interface DatosModelo {
   relevos: Relevo[];
   perfiles: PerfilParametros[];
   maceraciones: Maceracion[];
+  dosificaciones: FichaDosificacion[];
 }
 
 export type ClaveModelo = keyof DatosModelo;
@@ -40,6 +43,7 @@ export const NOMBRE_DATO_MODELO: Record<ClaveModelo, string> = {
   relevos: "Relevos",
   perfiles: "Perfiles de parámetros",
   maceraciones: "Fichas de maceración",
+  dosificaciones: "Operaciones de dosificación",
 };
 
 export const CLAVES_MODELO = Object.keys(NOMBRE_DATO_MODELO) as ClaveModelo[];
@@ -56,6 +60,7 @@ export function datosModelo(): DatosModelo {
     relevos: getRelevos(),
     perfiles: getPerfiles(),
     maceraciones: getMaceraciones(),
+    dosificaciones: getDosificaciones(),
   };
 }
 
@@ -80,6 +85,7 @@ const MARCA: Record<ClaveModelo, (x: never) => string> = {
   relevos: (x: Relevo) => x.recepcion?.fecha ?? x.creadoEn,
   perfiles: (x: PerfilParametros) => x.updatedAt ?? "",
   maceraciones: (x: Maceracion) => x.updatedAt ?? "",
+  dosificaciones: (x: FichaDosificacion) => x.updatedAt ?? "",
 } as Record<ClaveModelo, (x: never) => string>;
 
 export interface PlanDato<T> {
@@ -130,6 +136,7 @@ export function aplicarModelo(plan: PlanModelo): Resultado {
   if (cambia("relevos")) escritos.push(reemplazarRelevos(plan.relevos.resultado));
   if (cambia("perfiles")) escritos.push(guardarPerfiles(plan.perfiles.resultado));
   if (cambia("maceraciones")) escritos.push(reemplazarMaceraciones(plan.maceraciones.resultado));
+  if (cambia("dosificaciones")) escritos.push(reemplazarDosificaciones(plan.dosificaciones.resultado));
   return escritos.find((r) => !r.ok) ?? { ok: true };
 }
 
