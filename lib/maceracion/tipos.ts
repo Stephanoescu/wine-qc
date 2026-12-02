@@ -1,11 +1,13 @@
 // ============================================================
 // Ficha de maceración (una por operación; ID MAC-0001, distinto del lote).
-// Sub-fase 2a: identificación, parámetros y capacidad, preparación.
+// 2a: identificación, parámetros y capacidad, preparación.
+// 2b: inicio y carga, vigilancia básica, separación y evaluación.
 // ============================================================
 import type { FirmaHecho } from "@/lib/operacion/incidencias";
 import type { PerfilUsado } from "@/lib/operacion/perfiles";
 import type { FirmaRol } from "@/lib/trituracion/tipos";
 import type { ClaveComprobacion } from "./textos";
+import type { FechaHora } from "./tiempo";
 
 /** Estados de la guía (Reglas comunes): Borrador → … → Evaluación; Cancelada solo sin contacto. */
 export type EstadoMaceracion = "borrador" | "preparacion_validada" | "en_contacto" | "en_separacion" | "fin_fisico" | "evaluacion" | "cancelada";
@@ -58,6 +60,108 @@ export interface PruebaAlarma {
   por: FirmaHecho;
 }
 
+/** Registro con usuario y hora de digitación (ISO). */
+export interface Digitacion {
+  por: FirmaHecho;
+  fecha: string;
+}
+
+/** Pantalla 04 · Inicio real y carga. */
+export interface InicioMaceracion {
+  /** Primer contacto real (fecha y hora de la bodega). Vacío si es desconocido. */
+  primerContacto: FechaHora;
+  fuente: string;
+  detalleFuente: string;
+  /** Inicio desconocido: se registra una incidencia y la duración queda no acreditada. */
+  desconocido: boolean;
+  motivoDesconocido: string;
+  inicioCarga: FechaHora;
+  finCarga: FechaHora;
+  cantidadRealL: string;
+  metodoMedicion: string;
+  /** Cierre y venteos confirmados; lote separado. */
+  cierreConfirmado: boolean | null;
+  /** «Registrar contacto»: hora de digitación (distinta de la real). */
+  registro: Digitacion | null;
+  incidenciaIds: string[];
+}
+
+/** Pantalla 05 · un control de temperatura (o su omisión). Se conserva el original. */
+export interface ControlTemperatura {
+  id: string;
+  tipo: "control" | "no_realizado";
+  /** Hora prevista según la frecuencia del perfil. */
+  previsto: FechaHora;
+  /** Fecha y hora real del control (o de la omisión). */
+  real: FechaHora;
+  temperaturaC: string;
+  punto: string;
+  instrumentoId: string;
+  instrumentoCodigo: string;
+  condicion: string;
+  detalleCondicion: string;
+  /** No realizado: motivo. */
+  motivo: string;
+  /** Recontrol de otro control (el original queda igual). */
+  recontrolDe?: string;
+  fueraDeRango: boolean;
+  incidenciaId?: string;
+  registro: Digitacion;
+}
+
+/** Pantalla 06 · Separación y fin físico. */
+export interface SeparacionMaceracion {
+  decision: { texto: string; hora: FechaHora; motivo: string; firma: FirmaRol };
+  equipoId: string;
+  receptorId: string;
+  inicio: FechaHora;
+  metodo: string;
+  fin: FechaHora;
+  verificadorId: string;
+  completa: boolean | null;
+  /** Entrega del líquido al receptor (L declarados, con su fuente). */
+  liquidoL: string;
+  fuenteLiquido: string;
+  /** Destino y responsable de los sólidos (el resto del tanque). */
+  destinoSolidos: string;
+  responsableSolidos: string;
+  limpieza: string;
+  /** «Registrar fin físico». */
+  registro: Digitacion | null;
+  /** Calculados al registrar (se conservan para el informe). */
+  duracionMin: number | null;
+  evaluacionTemporal: string;
+  solidosL: number | null;
+  movimientoIds: string[];
+  incidenciaIds: string[];
+}
+
+export type ResultadoOperativo = "conforme" | "desviacion_evaluada" | "pendiente";
+export const NOMBRE_RESULTADO: Record<ResultadoOperativo, string> = {
+  conforme: "Conforme",
+  desviacion_evaluada: "Desviación evaluada",
+  pendiente: "Pendiente de evaluación",
+};
+export type DisposicionProducto = "continuar" | "retener";
+export const NOMBRE_DISPOSICION: Record<DisposicionProducto, string> = {
+  continuar: "Continuar",
+  retener: "Retener hasta revisión",
+};
+
+/** Pantalla 07 · evaluación de Calidad (las anteriores se conservan). */
+export interface EvaluacionMaceracion {
+  id: string;
+  resultado: ResultadoOperativo;
+  fundamento: string;
+  disposicion: DisposicionProducto;
+  responsableSeguimiento: string;
+  seguimiento: string;
+  /** Desviaciones a la vista al evaluar. */
+  desviaciones: string[];
+  firma: FirmaRol;
+  fecha: string;
+}
+
 export interface Maceracion {
   version: 1;
   id: string;
@@ -104,6 +208,10 @@ export interface Maceracion {
     pruebasAlarma: PruebaAlarma[];
     validacion: { por: FirmaHecho; fecha: string } | null;
   };
+  inicio: InicioMaceracion;
+  vigilancia: { controles: ControlTemperatura[] };
+  separacion: SeparacionMaceracion;
+  evaluaciones: EvaluacionMaceracion[];
   cancelacion?: { motivo: string; por: FirmaHecho; fecha: string };
   creadoEn: string;
   updatedAt: string;

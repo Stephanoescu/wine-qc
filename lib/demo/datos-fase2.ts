@@ -9,7 +9,8 @@ import { USUARIOS_POR_DEFECTO, getUsuarios } from "./usuarios";
 
 export const ID_PERFIL_DEMO = "demo-perfil-pm001";
 
-export function perfilMaceracionDemo(ahora: string): "creado" | "ya_estaba" | "omitido" {
+/** `vigenteDesde`: fecha desde la que rige (antes de las maceraciones DEMO). */
+export function perfilMaceracionDemo(ahora: string, vigenteDesde = ahora.slice(0, 10)): "creado" | "ya_estaba" | "omitido" {
   const todos = getPerfiles();
   if (todos.some((p) => p.id === ID_PERFIL_DEMO)) return "ya_estaba";
   // No se mezcla con perfiles de maceración reales.
@@ -38,7 +39,7 @@ export function perfilMaceracionDemo(ahora: string): "creado" | "ya_estaba" | "o
       criterio: "Separar según perfil; Enología decide según controles y disponibilidad (DEMO)",
     },
     fundamento: "DEMO — valores ficticios. Tiempos, separación y margen tomados del ejemplo de la guía; temperatura, frecuencia y punto inventados para la demostración.",
-    vigenteDesde: ahora.slice(0, 10),
+    vigenteDesde,
     vigenteHasta: "",
     creadoPor: firma,
     creadoEn: ahora,

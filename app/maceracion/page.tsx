@@ -7,8 +7,10 @@ import { LineChart, SlidersHorizontal, Wrench } from "lucide-react";
 import { getElemento } from "@/lib/catalogos/almacen";
 import { getMaceraciones } from "@/lib/maceracion/almacen";
 import { TITULO_MACERACION } from "@/lib/maceracion/textos";
-import { NOMBRE_ESTADO_MACERACION, type EstadoMaceracion, type Maceracion } from "@/lib/maceracion/tipos";
+import { NOMBRE_ESTADO_MACERACION, NOMBRE_RESULTADO, type EstadoMaceracion, type Maceracion } from "@/lib/maceracion/tipos";
 import { useEsCliente } from "@/lib/use-es-cliente";
+import { useReloj } from "@/lib/use-reloj";
+import { aMinutos, horario, minutosEntre, textoFechaHora, textoHora, textoMinutos } from "@/lib/maceracion/tiempo";
 import { EncabezadoPagina } from "@/components/comun/EncabezadoPagina";
 import { ListadoOperaciones } from "@/components/operacion/ListadoOperaciones";
 import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
@@ -69,8 +71,27 @@ function Listado() {
 }
 
 function Detalle({ m }: { m: Maceracion }) {
+  const reloj = useReloj();
   const t = m.identificacion.tanqueId ? getElemento("tanques", m.identificacion.tanqueId)?.codigo : null;
   const p = m.parametros.perfil;
+  const cp = m.identificacion.contactoPrevio;
+  const inicio = m.inicio.registro ? m.inicio.primerContacto : cp ? `${cp.fecha}T${cp.hora}` : "";
+  const fin = m.separacion.registro ? m.separacion.fin : "";
+  const d = inicio ? minutosEntre(inicio, fin || reloj) : null;
+  const h = m.inicio.registro && !fin ? horario(inicio, p?.valores ?? {}) : null;
+  const ahora = aMinutos(reloj);
+  let alerta = "—";
+  let urgente = false;
+  if (h && ahora !== null) {
+    if (ahora < aMinutos(h.prealerta)!) alerta = `prealerta ${textoHora(h.prealerta, reloj)}`;
+    else if (ahora < aMinutos(h.maximo)!) {
+      alerta = `máximo ${textoHora(h.maximo, reloj)}`;
+      urgente = true;
+    } else {
+      alerta = `máximo superado (${textoHora(h.maximo, reloj)})`;
+      urgente = true;
+    }
+  }
   return (
     <span className="flex flex-wrap gap-x-2">
       <span>
@@ -78,9 +99,15 @@ function Detalle({ m }: { m: Maceracion }) {
       </span>
       <span>· {t ?? "sin tanque"}</span>
       <span>· {p ? `${p.codigo} v${p.version}` : "sin perfil"}</span>
-      <span>· inicio {m.identificacion.contactoPrevio ? `${m.identificacion.contactoPrevio.fecha.split("-").reverse().join("/")} ${m.identificacion.contactoPrevio.hora}` : "—"}</span>
-      <span>· transcurrido — · próxima alerta —</span>
-      <strong className="text-marine">· {NOMBRE_ESTADO_MACERACION[m.estado]}</strong>
+      <span>· inicio {inicio ? textoFechaHora(inicio) : m.inicio.desconocido ? "desconocido" : "—"}</span>
+      <span>
+        · {fin ? "duración" : "transcurrido"} {d === null ? "—" : textoMinutos(d)}
+      </span>
+      <span className={urgente ? "font-bold text-red-700" : ""}>· próxima alerta {alerta}</span>
+      <strong className="text-marine">
+        · {NOMBRE_ESTADO_MACERACION[m.estado]}
+        {m.evaluaciones.length ? `: ${NOMBRE_RESULTADO[m.evaluaciones[m.evaluaciones.length - 1].resultado]}` : ""}
+      </strong>
     </span>
   );
 }

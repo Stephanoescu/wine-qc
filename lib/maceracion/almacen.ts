@@ -3,11 +3,12 @@
 // ============================================================
 import { escribirLista, leerLista, tieneId, type Resultado } from "@/lib/almacen/local";
 import type { Maceracion } from "./tipos";
+import { normalizarMaceracion } from "./vacios";
 
 export const CLAVE_MACERACIONES = "wine_qc_maceraciones";
 
 export function getMaceraciones(): Maceracion[] {
-  return (leerLista(CLAVE_MACERACIONES, tieneId) as Maceracion[]).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return (leerLista(CLAVE_MACERACIONES, tieneId) as Maceracion[]).map(normalizarMaceracion).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export function getMaceracion(id: string): Maceracion | null {

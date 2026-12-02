@@ -1,11 +1,11 @@
 "use client";
 
 import React from "react";
-import { GUIA } from "@/lib/maceracion/textos";
+import { GUIA, type NumeroPantalla } from "@/lib/maceracion/textos";
 import { VerComoHacerlo } from "@/components/operacion/Basicos";
 
 /** «Ver cómo hacerlo» con la guía de la pantalla (mientras no esté el SW-MAC-01 completo). */
-export function GuiaMaceracion({ pantalla }: { pantalla: 1 | 2 | 3 }) {
+export function GuiaMaceracion({ pantalla }: { pantalla: NumeroPantalla }) {
   const g = GUIA[pantalla];
   return (
     <VerComoHacerlo>

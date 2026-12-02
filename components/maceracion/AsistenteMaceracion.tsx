@@ -5,9 +5,13 @@ import { useRouter } from "next/navigation";
 import { AlertOctagon, Ban } from "lucide-react";
 import { getElemento } from "@/lib/catalogos/almacen";
 import { guardarMaceracion } from "@/lib/maceracion/almacen";
+import { controlesOrdenados, estadoDerivado, inicioPropuesto, pantallaMaxima, type ResultadoAccion } from "@/lib/maceracion/flujo";
 import { faltantesPantalla1, faltantesPantalla2 } from "@/lib/maceracion/reglas";
-import { MOMENTOS_MACERACION, PANTALLAS_DISPONIBLES, PANTALLAS_MACERACION, TIPOS_INCIDENCIA_MACERACION, TITULO_MACERACION } from "@/lib/maceracion/textos";
+import { MOMENTOS_MACERACION, PANTALLAS_MACERACION, TIPOS_INCIDENCIA_MACERACION, TITULO_MACERACION } from "@/lib/maceracion/textos";
+import { textoFechaHora } from "@/lib/maceracion/tiempo";
 import { NOMBRE_ESTADO_MACERACION, type Maceracion } from "@/lib/maceracion/tipos";
+import { guardarMovimientos } from "@/lib/movimientos/almacen";
+import { guardarIncidencia } from "@/lib/operacion/incidencias";
 import { getPerfiles, perfilesAplicables, usarPerfil } from "@/lib/operacion/perfiles";
 import { fechaLocalHoy } from "@/lib/recepcion/borrador";
 import { EncabezadoPagina } from "@/components/comun/EncabezadoPagina";
@@ -17,14 +21,19 @@ import { PanelIncidencias } from "@/components/operacion/Incidencias";
 import { PanelRelevos } from "@/components/operacion/Relevos";
 import { Aviso, SectionCard } from "@/components/recepcion/WizardUI";
 import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
+import { entregaTrituracion } from "./Comunes";
 import { Pantalla1 } from "./Pantalla1";
 import { Pantalla2 } from "./Pantalla2";
 import { Pantalla3 } from "./Pantalla3";
+import { Pantalla4 } from "./Pantalla4";
+import { Pantalla5 } from "./Pantalla5";
+import { Pantalla6 } from "./Pantalla6";
+import { Pantalla7 } from "./Pantalla7";
 import { ResumenMaceracion } from "./Resumen";
 
 /** Al entrar a la pantalla 02: límite real del catálogo y, si hay un único perfil aprobado, carga automática. */
 function prepararPantalla2(m: Maceracion): Maceracion {
-  if (m.preparacion.validacion) return m;
+  if (m.preparacion.validacion || m.inicio.registro) return m;
   const t = m.identificacion.tanqueId ? getElemento("tanques", m.identificacion.tanqueId) : null;
   let x: Maceracion = { ...m, parametros: { ...m.parametros, limiteRealL: t?.limiteRealL ?? "", limiteRealFuente: t?.limiteRealFuente ?? "" } };
   if (!x.parametros.perfil) {
@@ -34,19 +43,37 @@ function prepararPantalla2(m: Maceracion): Maceracion {
   return x;
 }
 
+/** Al entrar a la 04: el inicio del contacto previo (pantalla 01) o, si está vacío, la entrega de Trituración. */
+function prepararPantalla4(m: Maceracion): Maceracion {
+  if (m.inicio.registro) return m;
+  const prop = inicioPropuesto(m, entregaTrituracion(m));
+  if (!prop) return m;
+  if (m.identificacion.contactoPrevio) return { ...m, inicio: { ...m.inicio, ...prop, desconocido: false } };
+  if (m.inicio.primerContacto || m.inicio.desconocido) return m;
+  return { ...m, inicio: { ...m.inicio, ...prop } };
+}
+
+/** Al entrar a la 06: equipo y receptor de la reserva (pantalla 02). */
+function prepararPantalla6(m: Maceracion): Maceracion {
+  if (m.separacion.registro) return m;
+  const r = m.parametros.reserva;
+  return { ...m, separacion: { ...m.separacion, equipoId: m.separacion.equipoId || r.equipoId, receptorId: m.separacion.receptorId || r.receptorId } };
+}
+
 export function AsistenteMaceracion({ inicial }: { inicial: Maceracion }) {
   const router = useRouter();
   const [m, setM] = useState(inicial);
   const [guardadoEn, setGuardadoEn] = useState<string | undefined>(inicial.codigo ? inicial.updatedAt : undefined);
   const [error, setError] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState(false);
+  const [versionIncidencias, setVersionIncidencias] = useState(0);
   const set = (fn: (x: Maceracion) => Maceracion) => setM((x) => fn(x));
   const cerrada = m.estado === "cancelada";
-  const bloqueada = !!m.preparacion.validacion || cerrada;
+  const bloqueada = !!m.preparacion.validacion || !!m.inicio.registro || cerrada;
 
   function guardar(x: Maceracion = m): boolean {
     const nueva = !x.codigo;
-    const r = guardarMaceracion(x, new Date().toISOString());
+    const r = guardarMaceracion({ ...x, estado: estadoDerivado(x) }, new Date().toISOString());
     if (!r.ok) {
       setError(r.error);
       return false;
@@ -58,22 +85,62 @@ export function AsistenteMaceracion({ inicial }: { inicial: Maceracion }) {
     return true;
   }
 
+  /** Acciones de las pantallas 04 a 06: guarda la ficha y, después, sus incidencias y movimientos. */
+  function ejecutar(accion: (x: Maceracion) => ResultadoAccion): string | null {
+    let r: ResultadoAccion;
+    try {
+      r = accion(m);
+    } catch (e) {
+      return e instanceof Error ? e.message : "No se pudo registrar";
+    }
+    if (!guardar(r.maceracion)) return "No se pudo guardar la ficha";
+    for (const i of r.incidencias) {
+      const g = guardarIncidencia(i);
+      if (!g.ok) return g.error;
+    }
+    if (r.movimientos.length) {
+      const g = guardarMovimientos(r.movimientos);
+      if (!g.ok) return g.error;
+    }
+    if (r.incidencias.length) setVersionIncidencias((v) => v + 1);
+    return null;
+  }
+
   function irA(n: number) {
     let x: Maceracion = { ...m, pantalla: n };
     if (n === 2) x = prepararPantalla2(x);
+    if (n === 4) x = prepararPantalla4(x);
+    if (n === 6) x = prepararPantalla6(x);
     setM(x);
     guardar(x);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   const p = m.pantalla;
-  const faltantes = p === 1 ? faltantesPantalla1(m) : p === 2 ? faltantesPantalla2(m) : [];
+  const f1 = faltantesPantalla1(m);
+  const f2 = faltantesPantalla2(m);
+  const maxima = pantallaMaxima(m, f1.length === 0, f2.length === 0);
+  const faltantes =
+    p === 1
+      ? f1
+      : p === 2
+        ? f2
+        : p === 3 && maxima < 4
+          ? ["Valide la preparación para continuar (si el contacto ya ocurrió, regístrelo en la pantalla 01)"]
+          : p === 4 && !m.inicio.registro
+            ? ["Registre el contacto para continuar"]
+            : p === 6 && !m.separacion.registro
+              ? ["Registre el fin físico para continuar a la revisión"]
+              : [];
   const tanque = m.identificacion.tanqueId ? getElemento("tanques", m.identificacion.tanqueId)?.codigo ?? "" : "";
+  const ultimo = controlesOrdenados(m)
+    .filter((c) => c.tipo === "control")
+    .pop();
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <EncabezadoPagina volverHref="/maceracion" volverTexto="Maceración" titulo={TITULO_MACERACION} />
-      <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
+      <main className="flex-1 max-w-3xl lg:max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
         {m.demo && <EtiquetaDemo de={m} />}
         {cerrada && (
           <Aviso tono="alerta" titulo={`Maceración cancelada · ${m.cancelacion?.motivo ?? ""}`}>
@@ -88,12 +155,12 @@ export function AsistenteMaceracion({ inicial }: { inicial: Maceracion }) {
           pantallas={PANTALLAS_MACERACION}
           actual={p}
           resumen={<ResumenMaceracion m={m} />}
-          onIr={(n) => n <= PANTALLAS_DISPONIBLES && n !== p && (n < p || (n === 2 && faltantesPantalla1(m).length === 0) || (n === 3 && faltantesPantalla1(m).length === 0 && faltantesPantalla2(m).length === 0)) && irA(n)}
+          onIr={(n) => n !== p && n <= maxima && irA(n)}
           onAnterior={p > 1 ? () => irA(p - 1) : undefined}
           onGuardar={() => guardar()}
-          onSiguiente={() => p < PANTALLAS_DISPONIBLES && irA(p + 1)}
-          siguienteDeshabilitado={p >= PANTALLAS_DISPONIBLES || faltantes.length > 0}
-          etiquetaSiguiente={p >= PANTALLAS_DISPONIBLES ? "Sigue en 2b" : "Continuar"}
+          onSiguiente={p < PANTALLAS_MACERACION.length ? () => p + 1 <= maxima && irA(p + 1) : undefined}
+          siguienteDeshabilitado={p + 1 > maxima}
+          etiquetaSiguiente="Continuar"
           faltantes={faltantes}
           guardadoEn={guardadoEn}
         >
@@ -102,24 +169,31 @@ export function AsistenteMaceracion({ inicial }: { inicial: Maceracion }) {
             {p === 2 && <Pantalla2 m={m} set={set} />}
           </fieldset>
           {p === 3 && <Pantalla3 m={m} set={set} />}
-          {bloqueada && !cerrada && p < 3 && <p className="text-xs font-medium text-slate-500">Con la preparación validada, las pantallas 01 y 02 quedan de solo lectura.</p>}
-          {p === 3 && m.preparacion.validacion && (
-            <Aviso tono="info" titulo="Preparación validada: listo para el inicio y la carga">
-              Las pantallas 04 a 07 (inicio real, vigilancia con reloj y alertas, separación y revisión) llegan en las sub-fases 2b y 2c.
-            </Aviso>
-          )}
+          {!cerrada && p === 4 && <Pantalla4 m={m} set={set} ejecutar={ejecutar} />}
+          {!cerrada && p === 5 && <Pantalla5 m={m} ejecutar={ejecutar} />}
+          {!cerrada && p === 6 && <Pantalla6 m={m} set={set} ejecutar={ejecutar} />}
+          {!cerrada && p === 7 && <Pantalla7 m={m} guardarFicha={guardar} />}
+          {bloqueada && !cerrada && p < 3 && <p className="text-xs font-medium text-slate-500">Con la preparación validada o el contacto registrado, las pantallas 01 y 02 quedan de solo lectura.</p>}
+          {p === 3 && m.preparacion.validacion && !m.inicio.registro && <Aviso tono="info" titulo="Preparación validada: continúe con el inicio real y la carga (pantalla 04)." />}
         </PantallaOperacion>
 
         {m.codigo && !cerrada && (
           <SectionCard title="Incidencias y relevos" subtitle="Disponibles durante todo el flujo; no detienen el reloj" icon={AlertOctagon}>
             <div className="flex flex-col gap-6">
-              <PanelIncidencias modulo="maceracion" operacionId={m.id} momentos={MOMENTOS_MACERACION} tipos={TIPOS_INCIDENCIA_MACERACION} momentoActual={MOMENTOS_MACERACION[p - 1]} />
-              <PanelRelevos modulo="maceracion" operacionId={m.id} />
+              <PanelIncidencias
+                key={versionIncidencias}
+                modulo="maceracion"
+                operacionId={m.id}
+                momentos={MOMENTOS_MACERACION}
+                tipos={TIPOS_INCIDENCIA_MACERACION}
+                momentoActual={MOMENTOS_MACERACION[p - 1]}
+              />
+              <PanelRelevos modulo="maceracion" operacionId={m.id} ultimoControl={ultimo ? `${textoFechaHora(ultimo.real)} · ${ultimo.temperaturaC} °C` : ""} />
             </div>
           </SectionCard>
         )}
 
-        {m.codigo && !cerrada && !m.identificacion.contactoPrevio && (m.estado === "borrador" || m.estado === "preparacion_validada") && (
+        {m.codigo && !cerrada && !m.identificacion.contactoPrevio && !m.inicio.registro && (m.estado === "borrador" || m.estado === "preparacion_validada") && (
           <button type="button" onClick={() => setCancelando(true)} className="self-start inline-flex items-center gap-2 text-sm font-bold text-red-700 hover:underline">
             <Ban className="w-4 h-4" /> Cancelar maceración (no hubo contacto)
           </button>

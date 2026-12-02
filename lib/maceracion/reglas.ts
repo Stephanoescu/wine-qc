@@ -15,6 +15,7 @@ import { formatear, redondear, validarNumero } from "@/lib/recepcion/validacion"
 import type { RegistroTrituracion } from "@/lib/trituracion/tipos";
 import { COMPROBACIONES, type ClaveComprobacion } from "./textos";
 import type { ContactoPrevio, Maceracion, RespuestaComprobacion, VinculoEntrega } from "./tipos";
+import { inicioVacio, separacionVacia } from "./vacios";
 
 const L = (n: number) => `${formatear(n, 0, 0)} L`;
 
@@ -53,6 +54,10 @@ export function maceracionNueva(registradoPor: FirmaHecho, hoy: string, ahora: s
       reserva: { equipoId: "", receptorId: "", personal: "", confirmacion: { nombre: "", rol: "", fecha: "" } },
     },
     preparacion: { respuestas: {}, termometroId: "", relevoId: "", respaldoTemporizador: null, pruebasAlarma: [], validacion: null },
+    inicio: inicioVacio(),
+    vigilancia: { controles: [] },
+    separacion: separacionVacia(),
+    evaluaciones: [],
     creadoEn: "",
     updatedAt: ahora,
   };
@@ -123,9 +128,9 @@ export function erroresContactoPrevio(d: Pick<ContactoPrevio, "fecha" | "hora" |
 // ─────────────────────────────────────────
 // Pantalla 02
 // ─────────────────────────────────────────
-/** Contenido del tanque sin los movimientos de este lote (su entrega de Trituración es la carga). */
+/** Contenido del tanque sin los movimientos de este lote (su entrega de Trituración es la carga; su maceración, la salida). */
 export function contenidoOtrosLotes(tanqueId: string, loteId: string, movimientos: Movimiento[]): number {
-  const ajenos = movimientos.filter((x) => !(x.lotes.some((l) => l.loteId === loteId) && x.origen.modulo === "trituracion"));
+  const ajenos = movimientos.filter((x) => !(x.lotes.some((l) => l.loteId === loteId) && (x.origen.modulo === "trituracion" || x.origen.modulo === "maceracion")));
   return contenidoTanque(tanqueId, ajenos).litros;
 }
 

@@ -195,7 +195,7 @@ function DatosDemo({ esAdmin }: { esAdmin: boolean }) {
   const [demo, setDemo] = useState(() => cantidadDemo());
 
   function cargar() {
-    if (!confirm("¿Cargar los datos de demostración? Se agregan 4 lotes DEMO, catálogos DEMO y, si no hay otra, una tabla de gaps DEMO. No se toca lo demás.")) return;
+    if (!confirm("¿Cargar los datos de demostración? Se agregan 6 lotes DEMO, catálogos DEMO, trituraciones y maceraciones DEMO y, si no hay otra, una tabla de gaps DEMO. No se toca lo demás.")) return;
     const r = cargarDatosDemo();
     if (!r.ok) {
       setMensaje({ tono: "error", texto: r.error });
@@ -205,9 +205,9 @@ function DatosDemo({ esAdmin }: { esAdmin: boolean }) {
     setDemo(cantidadDemo());
     setMensaje({
       tono: t === "omitida" ? "alerta" : "ok",
-      texto: `Se cargaron ${r.resumen!.lotes} lotes DEMO (DEMO-001 liberado y listo para triturar, DEMO-002 retenido, DEMO-003 rechazado, DEMO-004 triturado y entregado a T-01), con tanques, equipos, instrumentos, producto y campaña DEMO.${
+      texto: `Se cargaron ${r.resumen!.lotes} lotes DEMO (DEMO-001 liberado y listo para triturar, DEMO-002 retenido, DEMO-003 rechazado; DEMO-004, DEMO-005 y DEMO-006 triturados y entregados a T-01/T-02), con tanques, equipos, instrumentos, producto y campaña DEMO.${
         r.resumen!.trituracion !== "creada" && r.resumen!.trituracion !== "ya_estaba" ? ` Trituración DEMO no creada: ${r.resumen!.trituracion}.` : ""
-      }${r.resumen!.perfilMaceracion === "omitido" ? " No se agregó el perfil de maceración DEMO porque ya hay perfiles de maceración." : " Perfil de maceración PM-001 v1 DEMO aprobado."}${
+      }${r.resumen!.perfilMaceracion === "omitido" ? " No se agregó el perfil de maceración DEMO porque ya hay perfiles de maceración." : " Perfil de maceración PM-001 v1 DEMO aprobado."} Maceraciones DEMO (A terminada y Conforme, B fuera del máximo y pendiente, C en contacto): ${r.resumen!.maceraciones}.${
         t === "creada" ? " Se aprobó la tabla de gaps «DEMO — valores ficticios»." : t === "ya_estaba" ? " La tabla de gaps DEMO ya estaba." : " No se agregó la tabla de gaps DEMO porque ya hay una tabla aprobada."
       }`,
     });

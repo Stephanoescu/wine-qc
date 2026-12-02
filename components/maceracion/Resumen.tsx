@@ -6,12 +6,47 @@ import { getUsuarios } from "@/lib/demo/usuarios";
 import { avisoPrevio } from "@/lib/maceracion/perfil";
 import { capacidad, ultimaRespuesta } from "@/lib/maceracion/reglas";
 import { COMPROBACIONES } from "@/lib/maceracion/textos";
-import { NOMBRE_ESTADO_MACERACION, type Maceracion } from "@/lib/maceracion/tipos";
+import { NOMBRE_DISPOSICION, NOMBRE_ESTADO_MACERACION, NOMBRE_RESULTADO, type Maceracion } from "@/lib/maceracion/tipos";
+import { litros } from "@/lib/catalogos/reglas";
+import { ultimaEvaluacion } from "@/lib/maceracion/flujo";
+import { NOMBRE_EVALUACION_TEMPORAL, evaluarTiempo, horario, textoFechaHora, textoHora, textoMinutos } from "@/lib/maceracion/tiempo";
+import { codigoEquipo, codigoTanque } from "./Comunes";
 import { textoDuracion } from "@/lib/operacion/perfiles";
 import { formatear } from "@/lib/recepcion/validacion";
 import { fechaHora } from "@/components/lote/InformeLote";
 
 const L = (n: number | null) => (n === null ? "—" : `${formatear(n, 2, 0)} L`);
+
+/** Filas de las pantallas 04 a 07. */
+function filasFlujo(m: Maceracion): [string, string][] {
+  const i = m.inicio;
+  const s = m.separacion;
+  const v = m.parametros.perfil?.valores ?? {};
+  if (!i.registro) return [["Inicio real", "Sin registrar"]];
+  const h = horario(i.primerContacto, v);
+  const cs = m.vigilancia.controles;
+  const t = evaluarTiempo(i.primerContacto, s.fin, v);
+  const ev = ultimaEvaluacion(m);
+  const filas: [string, string][] = [
+    ["Inicio real", i.desconocido ? `Desconocido · ${i.motivoDesconocido}` : `${textoFechaHora(i.primerContacto)} · ${i.fuente}`],
+    ["Carga", `${textoHora(i.inicioCarga)} a ${textoHora(i.finCarga)} · ${L(litros(i.cantidadRealL))} · ${i.metodoMedicion}`],
+    ["Prealerta / objetivo / máximo", h ? `${textoHora(h.prealerta, i.primerContacto)} / ${textoHora(h.objetivo, i.primerContacto)} / ${textoHora(h.maximo, i.primerContacto)}` : "—"],
+    [
+      "Controles de temperatura",
+      `${cs.filter((c) => c.tipo === "control").length} registrados · ${cs.filter((c) => c.fueraDeRango).length} fuera de rango · ${cs.filter((c) => c.tipo === "no_realizado").length} no realizados`,
+    ],
+  ];
+  if (s.registro) {
+    filas.push(
+      ["Decisión de Enología", s.decision.firma.nombre ? `${s.decision.texto} · ${s.decision.firma.nombre}` : "Sin decisión firmada"],
+      ["Separación", `${codigoEquipo(s.equipoId)} → ${codigoTanque(s.receptorId)} · ${s.metodo} · ${textoFechaHora(s.inicio)} a ${textoFechaHora(s.fin)}`],
+      ["Duración real", t.minutos === null ? "No acreditada" : `${textoMinutos(t.minutos)} (${t.minutos} min) · ${NOMBRE_EVALUACION_TEMPORAL[t.evaluacion]}`],
+      ["Líquido / sólidos", `${L(litros(s.liquidoL))} → ${codigoTanque(s.receptorId)} / ${L(s.solidosL)}${s.solidosL ? ` → ${s.destinoSolidos}` : ""}`],
+    );
+  } else filas.push(["Fin físico", "Sin registrar"]);
+  filas.push(["Evaluación", ev ? `${NOMBRE_RESULTADO[ev.resultado]} · ${NOMBRE_DISPOSICION[ev.disposicion]} · ${ev.firma.nombre}` : "Sin evaluar"]);
+  return filas;
+}
 
 /** «Ver resumen»: lo guardado de la ficha. */
 export function ResumenMaceracion({ m }: { m: Maceracion }) {
@@ -45,6 +80,7 @@ export function ResumenMaceracion({ m }: { m: Maceracion }) {
       return [x.texto, u ? `${u.respuesta ? "Sí" : "No"} · ${u.respuesta ? u.referencia : u.hallazgo}` : "Sin responder"];
     }),
     ["Preparación", m.preparacion.validacion ? `Validada por ${m.preparacion.validacion.por.nombre} · ${fechaHora(m.preparacion.validacion.fecha)}` : "Sin validar"],
+    ...filasFlujo(m),
   ];
   return (
     <dl className="grid grid-cols-1 sm:grid-cols-[14rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">

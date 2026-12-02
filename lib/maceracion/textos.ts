@@ -18,8 +18,8 @@ export const PANTALLAS_MACERACION = [
   "Revisión",
 ] as const;
 
-/** Pantallas disponibles en esta sub-fase (las demás llegan en 2b y 2c). */
-export const PANTALLAS_DISPONIBLES = 3;
+/** Pantallas disponibles (07: evaluación en 2b; metanol en 2c). */
+export const PANTALLAS_DISPONIBLES = 7;
 
 export interface GuiaCampo {
   campo: string;
@@ -35,7 +35,9 @@ export interface GuiaPantalla {
   regla: string;
 }
 
-export const GUIA: Record<1 | 2 | 3, GuiaPantalla> = {
+export type NumeroPantalla = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+export const GUIA: Record<NumeroPantalla, GuiaPantalla> = {
   1: {
     titulo: "Identificación del lote",
     subtitulo: "Vincular la maceración a la uva recibida y a su orden.",
@@ -89,6 +91,72 @@ export const GUIA: Record<1 | 2 | 3, GuiaPantalla> = {
     ],
     regla: "Validar preparación solo con requisitos críticos acreditados. Si el contacto ya empezó, conservar inicio y registrar desviación sin bloquear las acciones físicas de protección.",
   },
+  4: {
+    titulo: "Inicio real y carga",
+    subtitulo: "Registrar el primer contacto del mosto con los hollejos.",
+    actividad: "Actividades 7 y 8 · Anexo A, bloque C",
+    campos: [
+      { campo: "Primer triturado (fecha y hora)", significa: "Primer contacto del mosto con las pieles.", quien: "Recuperar registro de trituración o ingresar hora real con soporte." },
+      { campo: "Fuente de la hora", significa: "Evidencia de cuándo ocurrió el contacto.", quien: "Lista: registro de trituración / soporte de contingencia / otro documentado." },
+      { campo: "Hora de digitación", significa: "Momento en que se guarda el dato en web.", quien: "Automática; distinta de hora real." },
+      { campo: "Inicio / fin de carga", significa: "Horas en que se introduce la uva triturada.", quien: "Operario registra hechos reales, equipo y responsable." },
+      { campo: "Cantidad real y unidad", significa: "Mezcla efectivamente cargada.", quien: "Campo numérico con unidad y soporte; comparar con capacidad en unidad compatible." },
+      { campo: "Método de medición", significa: "Cómo se obtuvo la cantidad.", quien: "Seleccionar método habilitado del equipo o registrar soporte validado." },
+      { campo: "Prealerta / objetivo / máximo", significa: "Horas calculadas para preparar y completar separación.", quien: "Automático desde inicio real y perfil; incluir fecha y fin mínimo." },
+      { campo: "Tiempo desde primer contacto", significa: "Duración acumulada, incluye carga y esperas.", quien: "Automático: hora actual menos inicio real (en este modelo se calcula en el navegador desde la hora guardada)." },
+      { campo: "Registrar contacto", significa: "Guarda el hecho y activa seguimiento.", quien: "Si inicio desconocido, guardar incidencia sin inventar hora; confirmar cierre/venteos y lote separado." },
+    ],
+    regla: "Registrar hechos reales incluso si son tardíos, fuera de rango o falta preparación. Una incoherencia se guarda como dato observado pendiente de aclaración, sin generar una duración ficticia.",
+  },
+  5: {
+    titulo: "Vigilancia y alertas",
+    subtitulo: "Supervisar temperatura, tiempo y disponibilidad de separación.",
+    actividad: "Actividades 9–13 · Anexo A, bloques C, D y E",
+    campos: [
+      { campo: "Tiempo transcurrido", significa: "Contacto acumulado desde primer triturado.", quien: "Automático; no se pausa por averías ni relevo." },
+      { campo: "Objetivo de fin", significa: "Hora a la que se busca terminar separación.", quien: "Automático: inicio + objetivo aprobado." },
+      { campo: "Hora máxima", significa: "Última hora permitida por perfil.", quien: "Automático: inicio + máximo; si vence, alertar y registrar desviación." },
+      { campo: "Prealerta", significa: "Aviso para preparar separación.", quien: "Se calcula desde el perfil; registrar atención, responsable y disponibilidad de equipo, receptor y personal." },
+      { campo: "Temperatura medida (°C)", significa: "Lectura real del mosto y sólidos.", quien: "Operario ingresa lectura; web compara con rango aprobado." },
+      { campo: "Punto / instrumento", significa: "Lugar de medición y termómetro empleado.", quien: "Punto del perfil; seleccionar instrumento verificado del catálogo." },
+      { campo: "Fecha y hora real", significa: "Momento de la comprobación.", quien: "Operario confirma; guardar hora prevista y de registro aparte." },
+      { campo: "Condición del recipiente", significa: "Estado observado durante el control.", quien: "Opciones: sin anomalías / fuga / suciedad / contaminación / otra; describir." },
+      { campo: "Añadir control / No realizado", significa: "Registrar lectura inicial, periódica u omisión.", quien: "Una fila por control; si omitido, motivo; si tardío, hora real; no copiar ni escribir cero." },
+      { campo: "Registrar relevo / Incidencia", significa: "Cambio de responsable o desviación.", quien: "Formulario con datos de ambos operarios o hallazgo, acción y aviso a Enología." },
+      { campo: "Guardar control", significa: "Conserva medición y programa próximo control.", quien: "Guardar original y recontrol por separado; mostrar historial y siguiente hora según perfil." },
+    ],
+    regla: "El aviso no detiene la maceración. Si se supera el máximo, mantener conteo y escalar. La alerta debe funcionar aunque la pantalla no esté abierta; prever respaldo y prueba de entrega.",
+  },
+  6: {
+    titulo: "Separación y fin físico",
+    subtitulo: "Registrar la separación completa y calcular el tiempo real.",
+    actividad: "Actividades 14–18 · Anexo A, bloques E y F; Anexo C",
+    campos: [
+      { campo: "Decisión de Enología", significa: "Autorización y criterio para separar.", quien: "Enología registra decisión, hora, motivo y responsable; revisar controles y disponibilidad." },
+      { campo: "Equipo / receptor", significa: "Equipo usado y tanque que recibe el mosto.", quien: "Seleccionar códigos; confirmar limpieza y espacio." },
+      { campo: "Inicio físico de separación", significa: "Momento en que empieza el escurrido o prensado.", quien: "Operario registra fecha/hora real y método." },
+      { campo: "Fin físico del contacto", significa: "Momento en que líquido y sólidos quedan separados.", quien: "Operario registra fecha/hora real y verificador; conservar digitación." },
+      { campo: "Separación completa", significa: "Confirma que no queda material en contacto en este ID.", quien: "Sí/No; si No, mantener conteo abierto." },
+      { campo: "Duración real", significa: "Tiempo total desde inicio hasta fin, incluidas esperas.", quien: "Automático: fin − primer contacto; fechas completas." },
+      { campo: "Diferencia frente al objetivo", significa: "Minutos de adelanto o retraso respecto a lo previsto.", quien: "Automático: duración real − objetivo." },
+      { campo: "Evaluación temporal", significa: "Comparación con mínimo y máximo, sin redondear.", quien: "Automático: dentro / antes / después / no acreditado." },
+      { campo: "Registrar fin físico", significa: "Guarda el fin real aunque incumpla el tiempo.", quien: "No cerrar reloj sin separación completa; si fuera de rango, abrir incidencia." },
+      { campo: "Entrega y limpieza", significa: "Identifica destino de líquido y sólidos y limpieza posterior.", quien: "Formulario adicional: cantidad, unidad, receptor, destino, hora, responsable y registro Anexo C." },
+    ],
+    regla: "Permitir registrar el fin real aunque sea anticipado, tardío o tenga controles faltantes; exigir evaluación. Si falta evidencia de inicio/fin, duración no acreditada, nunca cero.",
+  },
+  7: {
+    titulo: "Revisión y seguimiento del metanol",
+    subtitulo: "Calidad evalúa la ejecución y vincula el resultado posterior.",
+    actividad: "Actividades 19–21 · Anexo A, bloques G y H",
+    campos: [
+      { campo: "Resultado operativo", significa: "Evaluación de cómo se ejecutó maceración.", quien: "Calidad elige: Conforme / Desviación evaluada / Pendiente de evaluación; fundamento y firma." },
+      { campo: "Disposición del producto", significa: "Decisión sobre el destino del lote.", quien: "Calidad selecciona continuar o retener; responsable y seguimiento." },
+      { campo: "Guardar evaluación", significa: "Conserva decisión operativa y seguimiento analítico.", quien: "Calidad registra especificación vigente y evaluación." },
+      { campo: "Seguimiento del metanol", significa: "Estado, muestra, resultado e informe del laboratorio.", quien: "Llega en la sub-fase 2c (independiente del cierre operativo; no se calcula desde el tiempo)." },
+    ],
+    regla: "Conforme solo con requisitos acreditados y sin desviaciones. Cierre operativo, disposición y estado analítico deben guardarse por separado. No calcular metanol a partir del tiempo.",
+  },
 };
 
 /** Comprobaciones de la pantalla 03 (texto del boceto). */
@@ -130,5 +198,20 @@ export const TIPOS_INCIDENCIA_MACERACION = [
 export const TIPO_CONTACTO_NO_CONTROLADO = "Contacto no controlado";
 
 export const MOMENTOS_MACERACION = PANTALLAS_MACERACION.map((p, i) => `${String(i + 1).padStart(2, "0")} · ${p}`);
+
+/** Condición del recipiente durante un control (pantalla 05). */
+export const CONDICIONES_RECIPIENTE = ["Sin anomalías", "Fuga", "Suciedad", "Contaminación", "Otra"] as const;
+
+/** Tipo de incidencia según la condición observada. */
+export const INCIDENCIA_POR_CONDICION: Record<string, string> = { Fuga: "Fuga", Suciedad: "Contaminación", Contaminación: "Contaminación", Otra: "Otro" };
+
+/** Método de separación (pantalla 06). */
+export const METODOS_SEPARACION = ["Escurrido", "Prensado", "Escurrido y prensado"] as const;
+
+export const DECISION_POR_DEFECTO = "Separar según criterio aprobado";
+
+export const NOTA_PANTALLA_4 = "El reloj empieza en el primer contacto real, no al abrir la ficha ni al acabar la carga.";
+export const NOTA_PANTALLA_6 = "El conteo solo termina cuando el líquido y los sólidos quedan separados.";
+export const NOTA_PANTALLA_7 = "El cierre operativo no equivale a conformidad analítica del lote.";
 
 export const MENSAJE_SIN_PERFIL = "No existe configuración aprobada para esta uva y producto";

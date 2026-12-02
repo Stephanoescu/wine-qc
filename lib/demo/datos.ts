@@ -29,6 +29,8 @@ import type { FirmaRol, VersionTablaGaps } from "@/lib/trituracion/tipos";
 import { USUARIOS_POR_DEFECTO, getUsuarios, reemplazarUsuarios, type UsuarioDemo } from "./usuarios";
 import { catalogosDemo, trituracionDemo } from "./datos-fase1";
 import { perfilMaceracionDemo } from "./datos-fase2";
+import { maceracionDemo, type GuionMaceracion } from "./datos-fase2b";
+import { aISO, ahoraLocal, aMinutos, deMinutos, sumarMinutos } from "@/lib/maceracion/tiempo";
 
 export const MARCA_DEMO = "DEMO — valores ficticios";
 
@@ -123,6 +125,8 @@ export interface ResumenDemo {
   trituracion: "creada" | "ya_estaba" | string;
   /** Perfil PM-001 v1 DEMO (omitido si ya hay perfiles de maceración reales). */
   perfilMaceracion: "creado" | "ya_estaba" | "omitido";
+  /** Maceraciones DEMO A, B y C (2b): creadas, ya estaban o el error. */
+  maceraciones: string;
 }
 
 /**
@@ -130,12 +134,22 @@ export interface ResumenDemo {
  * - DEMO-001: LIBERADO con «Autorizado por» firmado, listo para triturar;
  * - DEMO-002: RETENIDO (una tara y la acidez pendientes);
  * - DEMO-003: RECHAZADO con la confirmación de Enología;
- * - DEMO-004: LIBERADO y ya triturado, entregado a T-01 con sus litros;
+ * - DEMO-004: LIBERADO, triturado y entregado a T-01 hace dos días (maceración A: 370 min, Conforme);
+ * - DEMO-005: LIBERADO, triturado y entregado a T-02 ayer (maceración B: 385 min, evaluación pendiente);
+ * - DEMO-006: LIBERADO, triturado y entregado a T-01 hoy (maceración C: en contacto, el reloj corre);
  * - catálogos DEMO: tanques T-01 a T-05, equipos, instrumentos, producto y campaña;
  * - perfil de maceración PM-001 v1 aprobado (DEMO);
  * - tabla de gaps aprobada «DEMO — valores ficticios» (solo si no hay otra tabla).
  */
 export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & { resumen?: ResumenDemo } {
+  // Fechas de los hechos (hora local de la bodega), relativas al momento de cargar.
+  const local = ahoraLocal(new Date(ahora));
+  const hoy = local.slice(0, 10);
+  const inicioA = sumarMinutos(`${hoy}T08:00`, -2 * 24 * 60);
+  const inicioB = sumarMinutos(`${hoy}T08:00`, -24 * 60);
+  // C: unas 3 h antes de ahora (redondeado a 5 min), así el reloj ya corre.
+  const inicioC = deMinutos(Math.floor(aMinutos(local)! / 5) * 5 - 180);
+  const recibido = (inicio: string) => aISO(sumarMinutos(inicio, -240));
   const lotes = [
     loteDemo(
       { codigo: "DEMO-001", jabas: 40, lleno: "22,5", tara: "1,5", brix: ["21,5", "21,8", "22"], ph: ["3,30", "3,32"], acidez: "6,8" },
@@ -168,7 +182,19 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
       { codigo: "DEMO-004", jabas: 30, lleno: "22,5", tara: "1,5", brix: ["22", "22,2", "22,4"], ph: ["3,28", "3,30"], acidez: "7,0" },
       "LIBERADO",
       { usuarioId: "demo-calidad", rol: "Calidad", destino: "DEMO — Trituración" },
-      ahora,
+      recibido(inicioA),
+    ),
+    loteDemo(
+      { codigo: "DEMO-005", jabas: 30, lleno: "22,4", tara: "1,5", brix: ["21,8", "22", "22,1"], ph: ["3,31", "3,32"], acidez: "6,9" },
+      "LIBERADO",
+      { usuarioId: "demo-calidad", rol: "Calidad", destino: "DEMO — Trituración" },
+      recibido(inicioB),
+    ),
+    loteDemo(
+      { codigo: "DEMO-006", jabas: 30, lleno: "22,6", tara: "1,5", brix: ["22,1", "22,3", "22,2"], ph: ["3,29", "3,30"], acidez: "7,1" },
+      "LIBERADO",
+      { usuarioId: "demo-calidad", rol: "Calidad", destino: "DEMO — Trituración" },
+      recibido(inicioC),
     ),
   ];
   for (const l of lotes) {
@@ -200,10 +226,70 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
   // Fase 1: catálogos y un lote ya triturado y entregado a T-01 (con litros).
   const cat = catalogosDemo(ahora);
   if (!cat.ok) return cat;
-  const trit = trituracionDemo(lotes[3], ahora);
-  const trituracion = trit.ok ? (trit.creado ? "creada" : "ya_estaba") : trit.error;
-  const perfilMaceracion = perfilMaceracionDemo(ahora);
-  return { ok: true, resumen: { lotes: lotes.length, tablaGaps, trituracion, perfilMaceracion } };
+  const trits = [
+    trituracionDemo(lotes[3], { id: "demo-trit-demo-004", tanqueId: "demo-tanque-t01", codigoTanque: "T-01", litros: "540", entrega: inicioA }),
+    trituracionDemo(lotes[4], { id: "demo-trit-demo-005", tanqueId: "demo-tanque-t02", codigoTanque: "T-02", litros: "560", entrega: inicioB }),
+    trituracionDemo(lotes[5], { id: "demo-trit-demo-006", tanqueId: "demo-tanque-t01", codigoTanque: "T-01", litros: "550", entrega: inicioC }),
+  ];
+  const fallo = trits.find((t) => !t.ok);
+  const trituracion = fallo && !fallo.ok ? fallo.error : trits.some((t) => t.ok && t.creado) ? "creada" : "ya_estaba";
+  // El perfil rige desde una semana antes de las maceraciones DEMO.
+  const perfilMaceracion = perfilMaceracionDemo(ahora, sumarMinutos(`${hoy}T12:00`, -7 * 24 * 60).slice(0, 10));
+  let maceraciones = "omitidas (sin el perfil PM-001 DEMO)";
+  if (!fallo && perfilMaceracion !== "omitido") {
+    const guiones: GuionMaceracion[] = [
+      {
+        id: "demo-mac-a",
+        lote: lotes[3],
+        registroTrituracionId: "demo-trit-demo-004",
+        tanqueId: "demo-tanque-t01",
+        inicio: inicioA,
+        litros: "540",
+        controles: [[35, "12,4"], [90, "12,9"], [150, "13,3"], [210, "13,6"], [270, "13,8"], [325, "14,0"]],
+        separacion: { decision: 310, inicio: 330, fin: 370, liquidoL: "430" },
+        evaluacion: {
+          resultado: "conforme",
+          fundamento: "370 min, dentro de 345–375 min; controles de temperatura en rango y sin incidencias (DEMO).",
+          disposicion: "continuar",
+          responsable: "",
+          seguimiento: "",
+        },
+        pantalla: 7,
+      },
+      {
+        id: "demo-mac-b",
+        lote: lotes[4],
+        registroTrituracionId: "demo-trit-demo-005",
+        tanqueId: "demo-tanque-t02",
+        inicio: inicioB,
+        litros: "560",
+        controles: [[40, "12,6"], [100, "13,1"], [160, "13,5"], [220, "13,9"], [280, "14,2"], [340, "14,4"]],
+        separacion: { decision: 330, inicio: 350, fin: 385, liquidoL: "440" },
+        evaluacion: {
+          resultado: "pendiente",
+          fundamento: "Fin físico a los 385 min, 10 min después del máximo de 375 min (incidencia «Atraso»). Enología debe evaluar el efecto antes de continuar (DEMO).",
+          disposicion: "retener",
+          responsable: usuarioDemo("demo-enologia").nombre,
+          seguimiento: "Revisión de Enología y nueva evaluación de Calidad (DEMO).",
+        },
+        pantalla: 7,
+      },
+      {
+        id: "demo-mac-c",
+        lote: lotes[5],
+        registroTrituracionId: "demo-trit-demo-006",
+        tanqueId: "demo-tanque-t01",
+        inicio: inicioC,
+        litros: "550",
+        controles: [[35, "12,2"], [95, "12,8"], [155, "13,2"]],
+        pantalla: 5,
+      },
+    ];
+    const rs = guiones.map((g) => maceracionDemo(g, hoy));
+    const error = rs.find((r) => !r.ok);
+    maceraciones = error && !error.ok ? error.error : `${rs.filter((r) => r.ok && r.creada).length} creadas, ${rs.filter((r) => r.ok && !r.creada).length} ya estaban`;
+  }
+  return { ok: true, resumen: { lotes: lotes.length, tablaGaps, trituracion, perfilMaceracion, maceraciones } };
 }
 
 /** Cantidad de lotes de demostración guardados. */
