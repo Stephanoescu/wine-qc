@@ -8,7 +8,7 @@ import { getCatalogo, getElemento } from "@/lib/catalogos/almacen";
 import { usuarioRegistro, getUsuarios } from "@/lib/demo/usuarios";
 import { fichaAbiertaDelLote, ordenesUsadas } from "@/lib/maceracion/almacen";
 import { entregasDelLote, erroresContactoPrevio, lotesElegibles } from "@/lib/maceracion/reglas";
-import { FUENTES_HORA, MOMENTOS_MACERACION, NOTA_PANTALLA_1 } from "@/lib/maceracion/textos";
+import { FUENTES_HORA, MOMENTOS_MACERACION, NOTA_PANTALLA_1, TIPO_CONTACTO_NO_CONTROLADO } from "@/lib/maceracion/textos";
 import type { Maceracion, VinculoEntrega } from "@/lib/maceracion/tipos";
 import { crearIncidencia, getIncidencias, guardarIncidencia } from "@/lib/operacion/incidencias";
 import { getLotes } from "@/lib/recepcion/almacen";
@@ -75,7 +75,7 @@ export function Pantalla1({ m, set, onGuardar }: { m: Maceracion; set: Set; onGu
               </option>
               {lotes.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.codigoLote} · {l.variedad} · {l.proveedor}
+                  {l.codigoLote} · {l.variedad}
                 </option>
               ))}
             </select>
@@ -111,6 +111,7 @@ export function Pantalla1({ m, set, onGuardar }: { m: Maceracion; set: Set; onGu
             <option value="manual">No está digitalizada: escribir referencia comprobable</option>
           </select>
         </FormField>
+        {i.entrega?.tipo === "trituracion" && <p className="-mt-2 text-xs font-bold text-marine break-words">{i.entrega.descripcion}</p>}
         {i.entrega?.tipo === "manual" && (
           <FormField label="Referencia comprobable de la entrega" required>
             <StyledInput value={i.entrega.referencia} onChange={(e) => setI({ entrega: { tipo: "manual", referencia: e.target.value } as VinculoEntrega })} placeholder="Ej.: TRIT-024" />
@@ -251,7 +252,7 @@ function FormularioContacto({ m, onGuardar }: { m: Maceracion; onGuardar: (m: Ma
         fechaHecho: ahora,
         hallazgo: {
           momento: MOMENTOS_MACERACION[0],
-          tipo: "Otro",
+          tipo: TIPO_CONTACTO_NO_CONTROLADO,
           hecho: `Contacto iniciado antes de completar la preparación: primer contacto ${fecha.split("-").reverse().join("/")} ${hora} (fuente: ${fuente}${detalle ? `, ${detalle}` : ""}).`,
           cantidadConocida: "",
           cantidadIncierta: false,

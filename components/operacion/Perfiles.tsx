@@ -114,7 +114,13 @@ export function EditorPerfil({ def, inicial, onCambio }: { def: DefinicionPerfil
         {def.campos.map((c) => (
           <FormField key={c.clave} label={c.etiqueta} required={c.requerido} ayuda={c.ayuda ?? "Vacío = por definir (no es cero)"}>
             {c.tipo === "texto" ? (
-              <StyledInput disabled={!editable} value={p.valores[c.clave] ?? ""} onChange={(e) => setValor(c.clave, e.target.value)} />
+              <textarea
+                rows={2}
+                disabled={!editable}
+                value={p.valores[c.clave] ?? ""}
+                onChange={(e) => setValor(c.clave, e.target.value)}
+                className={`${inputBaseClasses} resize-y disabled:bg-slate-50 disabled:text-slate-600`}
+              />
             ) : c.tipo === "duracion" ? (
               <CampoDuracion deshabilitado={!editable} valor={p.valores[c.clave] ?? ""} onCambiar={(v) => setValor(c.clave, v)} />
             ) : (
@@ -185,10 +191,12 @@ export function CampoDuracion({ valor, onCambiar, deshabilitado }: { valor: stri
     onCambiar(String(nh * 60 + nm));
   };
   return (
-    <div className="flex items-center gap-2">
-      <NumeroInput disabled={deshabilitado} unidad="h" value={h} onChange={(v) => actualizar(v, m)} placeholder="—" />
-      <NumeroInput disabled={deshabilitado} unidad="min" value={m} onChange={(v) => actualizar(h, v)} placeholder="—" />
-      {total !== null && <span className="text-xs font-medium text-slate-500 whitespace-nowrap">{total} min</span>}
+    <div className="flex flex-col gap-1">
+      <div className="grid grid-cols-2 gap-2">
+        <NumeroInput disabled={deshabilitado} unidad="h" value={h} onChange={(v) => actualizar(v, m)} placeholder="—" />
+        <NumeroInput disabled={deshabilitado} unidad="min" value={m} onChange={(v) => actualizar(h, v)} placeholder="—" />
+      </div>
+      {total !== null && <span className="text-xs font-medium text-slate-500">= {total} min</span>}
     </div>
   );
 }

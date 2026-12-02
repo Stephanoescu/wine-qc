@@ -76,7 +76,10 @@ export function Pantalla2({ m, set }: { m: Maceracion; set: Set }) {
         {/* Capacidad */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormField label="Límite real de trabajo (L)" ayuda="Del catálogo (Anexo C); no es la capacidad nominal">
-            <StyledInput value={p.limiteRealL ? `${p.limiteRealL} L · ${p.limiteRealFuente}` : "Sin acreditar en el catálogo"} disabled readOnly />
+            <p className={`px-4 py-3 rounded-xl border text-sm font-bold break-words ${p.limiteRealL ? "border-slate-200 bg-slate-50 text-marine" : "border-red-200 bg-red-50 text-red-700"}`}>
+              {p.limiteRealL ? `${p.limiteRealL} L` : "Sin acreditar en el catálogo"}
+              {p.limiteRealL && <span className="block text-xs font-medium text-slate-500">{p.limiteRealFuente}</span>}
+            </p>
           </FormField>
           <FormField label="Contenido existente (L)" required ayuda="El operario verifica inventario y tanque">
             <div className="flex flex-col gap-1">

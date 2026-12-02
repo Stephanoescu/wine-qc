@@ -93,7 +93,7 @@ export function AsistenteMaceracion({ inicial }: { inicial: Maceracion }) {
           onGuardar={() => guardar()}
           onSiguiente={() => p < PANTALLAS_DISPONIBLES && irA(p + 1)}
           siguienteDeshabilitado={p >= PANTALLAS_DISPONIBLES || faltantes.length > 0}
-          etiquetaSiguiente={p >= PANTALLAS_DISPONIBLES ? "Inicio y carga · sub-fase 2b" : "Continuar"}
+          etiquetaSiguiente={p >= PANTALLAS_DISPONIBLES ? "Sigue en 2b" : "Continuar"}
           faltantes={faltantes}
           guardadoEn={guardadoEn}
         >

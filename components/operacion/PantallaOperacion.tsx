@@ -122,7 +122,6 @@ export function PantallaOperacion({
               <Save className="w-4 h-4" /> <span className="hidden sm:inline">Guardar avance</span>
               <span className="sm:hidden">Guardar</span>
             </button>
-            {guardadoEn && <span className="text-[10px] text-slate-400">Guardado {fechaHora(guardadoEn)}</span>}
           </div>
           <div className="flex justify-end">
             {onSiguiente && (
@@ -137,6 +136,7 @@ export function PantallaOperacion({
             )}
           </div>
         </div>
+        {guardadoEn && <p className="text-center text-[11px] text-slate-400">Guardado {fechaHora(guardadoEn)}</p>}
       </div>
 
       {verResumen && (

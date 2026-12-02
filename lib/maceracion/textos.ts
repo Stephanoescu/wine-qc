@@ -122,8 +122,12 @@ export const TIPOS_INCIDENCIA_MACERACION = [
   "Alarma",
   "Atraso",
   "Omisión",
+  "Contacto no controlado",
   "Otro",
 ] as const;
+
+/** Tipo de incidencia del contacto que ya ocurrió antes de completar la preparación. */
+export const TIPO_CONTACTO_NO_CONTROLADO = "Contacto no controlado";
 
 export const MOMENTOS_MACERACION = PANTALLAS_MACERACION.map((p, i) => `${String(i + 1).padStart(2, "0")} · ${p}`);
 
