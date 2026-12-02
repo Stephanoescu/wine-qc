@@ -177,11 +177,11 @@ export default function InicioPage() {
             badge="Nuevo"
           />
           <ProcedimientoCard
-            href="#"
+            href="/trasiego"
             icon={ArrowRightLeft}
             title="Trasiegos"
             description="Transferencia entre tanques con equipos limpios y verificados, control del aire y lecturas del contador."
-            disabled
+            badge="Nuevo"
           />
         </div>
 

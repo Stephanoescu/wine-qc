@@ -50,6 +50,8 @@ export const FIRMAS = {
   dosSeleccion: { etiqueta: "Selección confirmada por (Enología)", roles: ["Enología"] },
   dosRevision: { etiqueta: "Cálculo revisado por (Calidad)", roles: ["Calidad"] },
   dosAutorizacion: { etiqueta: "Orden autorizada por (Enología)", roles: ["Enología"] },
+  // Trasiego (Fase 4)
+  traEvaluacion: { etiqueta: "Revisor (Calidad)", roles: ["Calidad"] },
 } as const satisfies Record<string, ReglaFirma>;
 
 export type TipoFirma = keyof typeof FIRMAS;
@@ -76,6 +78,9 @@ export const ACCIONES = {
   analisisDos: ["Laboratorio"],
   candidatasDos: ["Laboratorio"],
   enviarRevisionDos: ["Enología", "Laboratorio"],
+  // Trasiego (Fase 4)
+  operarTrasiego: OPERARIO_PRODUCCION,
+  avTrasiego: ["Calidad", "Laboratorio"],
 } as const satisfies Record<string, readonly RolUsuario[]>;
 
 /** Roles del usuario que valen para una firma. */

@@ -113,11 +113,14 @@ export function catalogosDemo(ahora: string, hoy = fechaLocalHoy()): Resultado {
       tanque(3, "maceracion", "12000", "10500"),
       tanque(4, "fermentacion", "12000", "10500"),
       tanque(5, "almacenamiento", "5000", "4800"),
+      tanque(6, "almacenamiento", "5000", "4900"),
     ]),
     ponerDemo("equipos", [
       equipo("demo-equipo-sep01", "EQ-SEP-01", "separacion_prensa", "DEMO", [ref("demo-ref-1", "limpieza", "LIM-024", 15), ref("demo-ref-2", "mantenimiento", "MAN-010", 90)]),
       equipo("demo-equipo-bom01", "BOM-01", "bomba", "DEMO", [ref("demo-ref-3", "limpieza", "LIM-025", 15), ref("demo-ref-4", "mantenimiento", "MAN-011", -5)]),
       equipo("demo-equipo-man01", "MAN-01", "manguera", "DEMO", [ref("demo-ref-5", "limpieza", "LIM-020", -2)]),
+      equipo("demo-equipo-man02", "MAN-02", "manguera", "DEMO", [ref("demo-ref-6", "limpieza", "LIM-026", 15)]),
+      equipo("demo-equipo-bom02", "BOM-02", "bomba", "DEMO", [ref("demo-ref-7", "limpieza", "LIM-027", 15), ref("demo-ref-8", "mantenimiento", "MAN-012", 90)]),
     ]),
     ponerDemo("instrumentos", [
       instrumento("demo-instr-tm01", "TM-01", "termometro", sumarDias(hoy, 180)),

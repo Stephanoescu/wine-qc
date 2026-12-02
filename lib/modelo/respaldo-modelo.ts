@@ -6,6 +6,8 @@
 import { getDosificaciones, reemplazarDosificaciones } from "@/lib/dosificacion/almacen";
 import type { FichaDosificacion } from "@/lib/dosificacion/tipos";
 import { getMaceraciones, reemplazarMaceraciones } from "@/lib/maceracion/almacen";
+import { getTrasiegos, reemplazarTrasiegos } from "@/lib/trasiego/almacen";
+import type { FichaTrasiego } from "@/lib/trasiego/tipos";
 import type { Maceracion } from "@/lib/maceracion/tipos";
 import { tieneId, type Resultado } from "@/lib/almacen/local";
 import { getCatalogo, reemplazarCatalogo } from "@/lib/catalogos/almacen";
@@ -28,6 +30,7 @@ export interface DatosModelo {
   perfiles: PerfilParametros[];
   maceraciones: Maceracion[];
   dosificaciones: FichaDosificacion[];
+  trasiegos: FichaTrasiego[];
 }
 
 export type ClaveModelo = keyof DatosModelo;
@@ -44,6 +47,7 @@ export const NOMBRE_DATO_MODELO: Record<ClaveModelo, string> = {
   perfiles: "Perfiles de parámetros",
   maceraciones: "Fichas de maceración",
   dosificaciones: "Operaciones de dosificación",
+  trasiegos: "Fichas de trasiego",
 };
 
 export const CLAVES_MODELO = Object.keys(NOMBRE_DATO_MODELO) as ClaveModelo[];
@@ -61,6 +65,7 @@ export function datosModelo(): DatosModelo {
     perfiles: getPerfiles(),
     maceraciones: getMaceraciones(),
     dosificaciones: getDosificaciones(),
+    trasiegos: getTrasiegos(),
   };
 }
 
@@ -86,6 +91,7 @@ const MARCA: Record<ClaveModelo, (x: never) => string> = {
   perfiles: (x: PerfilParametros) => x.updatedAt ?? "",
   maceraciones: (x: Maceracion) => x.updatedAt ?? "",
   dosificaciones: (x: FichaDosificacion) => x.updatedAt ?? "",
+  trasiegos: (x: FichaTrasiego) => x.updatedAt ?? "",
 } as Record<ClaveModelo, (x: never) => string>;
 
 export interface PlanDato<T> {
@@ -137,6 +143,7 @@ export function aplicarModelo(plan: PlanModelo): Resultado {
   if (cambia("perfiles")) escritos.push(guardarPerfiles(plan.perfiles.resultado));
   if (cambia("maceraciones")) escritos.push(reemplazarMaceraciones(plan.maceraciones.resultado));
   if (cambia("dosificaciones")) escritos.push(reemplazarDosificaciones(plan.dosificaciones.resultado));
+  if (cambia("trasiegos")) escritos.push(reemplazarTrasiegos(plan.trasiegos.resultado));
   return escritos.find((r) => !r.ok) ?? { ok: true };
 }
 

@@ -31,6 +31,7 @@ import { catalogosDemo, trituracionDemo } from "./datos-fase1";
 import { perfilMaceracionDemo } from "./datos-fase2";
 import { maceracionDemo, type GuionMaceracion } from "./datos-fase2b";
 import { dosificacionesDemo, perfilDosificacionDemo } from "./datos-fase3";
+import { inventarioT04, trasiegoDemo, trasiegoDemoPendiente } from "./datos-fase4";
 import { aISO, ahoraLocal, aMinutos, deMinutos, sumarMinutos } from "@/lib/maceracion/tiempo";
 
 export const MARCA_DEMO = "DEMO — valores ficticios";
@@ -130,6 +131,8 @@ export interface ResumenDemo {
   maceraciones: string;
   /** Perfil PD-001 y operaciones DOS-0001 (orden autorizada) y DOS-0002 (en análisis). */
   dosificaciones: string;
+  /** Inventario de DEMO-010 en T-04 y TRA-0001 cerrada. */
+  trasiegos: string;
 }
 
 /**
@@ -142,6 +145,8 @@ export interface ResumenDemo {
  * - DEMO-006: LIBERADO, triturado y entregado a T-01 hoy (maceración C: en contacto, el reloj corre);
  * - DEMO-007, DEMO-008 y DEMO-009: triturados hace dos días y entregados a T-03 (500 L cada uno = 1 500 L);
  * - Dosificación: PD-001 v1 DEMO, DOS-0001 (T-03, orden autorizada) y DOS-0002 (T-01, en análisis);
+ * - DEMO-010: vino en T-04 como inventario inicial verificado (4 900 L), TRA-0001 cerrada (T-04 → T-06)
+ *   y TRA-0002 (T-06 → T-02) con la preparación validada, sin iniciar;
  * - catálogos DEMO: tanques T-01 a T-05, equipos, instrumentos, producto y campaña;
  * - perfil de maceración PM-001 v1 aprobado (DEMO);
  * - tabla de gaps aprobada «DEMO — valores ficticios» (solo si no hay otra tabla).
@@ -211,6 +216,12 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
         { usuarioId: "demo-calidad", rol: "Calidad", destino: "DEMO — Trituración" },
         recibido(entregaT03[k]),
       ),
+    ),
+    loteDemo(
+      { codigo: "DEMO-010", jabas: 300, lleno: "22,5", tara: "1,5", brix: ["22", "22,1", "22,3"], ph: ["3,30", "3,32"], acidez: "6,9" },
+      "LIBERADO",
+      { usuarioId: "demo-calidad", rol: "Calidad", destino: "DEMO — Vinificación (campaña)" },
+      aISO(sumarMinutos(`${hoy}T08:00`, -30 * 24 * 60)),
     ),
   ];
   for (const l of lotes) {
@@ -316,7 +327,13 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
     const r = dosificacionesDemo({ inicio0001: inicioDos1, inicio0002: sumarMinutos(inicioC, 60), lote0001: lotes[6], lote0002: lotes[5] });
     dosificaciones = r.ok ? `PD-001 ${perfilDos === "creado" ? "creado" : "ya estaba"}; ${r.creadas} operación(es) creada(s)` : r.error;
   }
-  return { ok: true, resumen: { lotes: lotes.length, tablaGaps, trituracion, perfilMaceracion, maceraciones, dosificaciones } };
+  // Trasiego (Fase 4, pantallas clave)
+  const inv = inventarioT04(lotes[9], sumarMinutos(`${hoy}T08:00`, -2 * 24 * 60));
+  const tra = inv.ok ? trasiegoDemo(lotes[9], sumarMinutos(`${hoy}T10:00`, -24 * 60)) : inv;
+  // TRA-0002 sin iniciar, creada 30 min antes de cargar la demostración.
+  const tra2 = tra.ok ? trasiegoDemoPendiente(lotes[9], deMinutos(Math.floor(aMinutos(local)! / 5) * 5 - 30)) : tra;
+  const trasiegos = !tra.ok ? tra.error : !tra2.ok ? tra2.error : tra.creado ? "TRA-0001 y TRA-0002 creadas" : "TRA-0001 y TRA-0002 ya estaban";
+  return { ok: true, resumen: { lotes: lotes.length, tablaGaps, trituracion, perfilMaceracion, maceraciones, dosificaciones, trasiegos } };
 }
 
 /** Cantidad de lotes de demostración guardados. */
