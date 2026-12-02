@@ -207,7 +207,7 @@ function DatosDemo({ esAdmin }: { esAdmin: boolean }) {
       tono: t === "omitida" ? "alerta" : "ok",
       texto: `Se cargaron ${r.resumen!.lotes} lotes DEMO (DEMO-001 liberado y listo para triturar, DEMO-002 retenido, DEMO-003 rechazado, DEMO-004 triturado y entregado a T-01), con tanques, equipos, instrumentos, producto y campaña DEMO.${
         r.resumen!.trituracion !== "creada" && r.resumen!.trituracion !== "ya_estaba" ? ` Trituración DEMO no creada: ${r.resumen!.trituracion}.` : ""
-      }${
+      }${r.resumen!.perfilMaceracion === "omitido" ? " No se agregó el perfil de maceración DEMO porque ya hay perfiles de maceración." : " Perfil de maceración PM-001 v1 DEMO aprobado."}${
         t === "creada" ? " Se aprobó la tabla de gaps «DEMO — valores ficticios»." : t === "ya_estaba" ? " La tabla de gaps DEMO ya estaba." : " No se agregó la tabla de gaps DEMO porque ya hay una tabla aprobada."
       }`,
     });

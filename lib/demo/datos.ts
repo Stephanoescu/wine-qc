@@ -28,6 +28,7 @@ import { aprobarVersion, getVersiones } from "@/lib/trituracion/config-gaps";
 import type { FirmaRol, VersionTablaGaps } from "@/lib/trituracion/tipos";
 import { USUARIOS_POR_DEFECTO, getUsuarios, reemplazarUsuarios, type UsuarioDemo } from "./usuarios";
 import { catalogosDemo, trituracionDemo } from "./datos-fase1";
+import { perfilMaceracionDemo } from "./datos-fase2";
 
 export const MARCA_DEMO = "DEMO — valores ficticios";
 
@@ -120,6 +121,8 @@ export interface ResumenDemo {
   tablaGaps: "creada" | "ya_estaba" | "omitida";
   /** Trituración DEMO-004 entregada a T-01 (con su movimiento). */
   trituracion: "creada" | "ya_estaba" | string;
+  /** Perfil PM-001 v1 DEMO (omitido si ya hay perfiles de maceración reales). */
+  perfilMaceracion: "creado" | "ya_estaba" | "omitido";
 }
 
 /**
@@ -129,6 +132,7 @@ export interface ResumenDemo {
  * - DEMO-003: RECHAZADO con la confirmación de Enología;
  * - DEMO-004: LIBERADO y ya triturado, entregado a T-01 con sus litros;
  * - catálogos DEMO: tanques T-01 a T-05, equipos, instrumentos, producto y campaña;
+ * - perfil de maceración PM-001 v1 aprobado (DEMO);
  * - tabla de gaps aprobada «DEMO — valores ficticios» (solo si no hay otra tabla).
  */
 export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & { resumen?: ResumenDemo } {
@@ -198,7 +202,8 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
   if (!cat.ok) return cat;
   const trit = trituracionDemo(lotes[3], ahora);
   const trituracion = trit.ok ? (trit.creado ? "creada" : "ya_estaba") : trit.error;
-  return { ok: true, resumen: { lotes: lotes.length, tablaGaps, trituracion } };
+  const perfilMaceracion = perfilMaceracionDemo(ahora);
+  return { ok: true, resumen: { lotes: lotes.length, tablaGaps, trituracion, perfilMaceracion } };
 }
 
 /** Cantidad de lotes de demostración guardados. */

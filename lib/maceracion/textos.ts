@@ -1,0 +1,130 @@
+// ============================================================
+// Textos del módulo Maceración, tomados de docs/fuente-maceracion-guia.md
+// (propuesta de implementación de SW-MAC-01 v1.2). Mientras no esté el
+// procedimiento completo, «Ver cómo hacerlo» muestra la guía de cada
+// pantalla: actividad, qué significa cada campo, quién lo define y la
+// regla para avanzar.
+// ============================================================
+
+export const TITULO_MACERACION = "Control del tiempo de maceración";
+
+export const PANTALLAS_MACERACION = [
+  "Identificación",
+  "Parámetros y capacidad",
+  "Preparación",
+  "Inicio y carga",
+  "Vigilancia",
+  "Separación",
+  "Revisión",
+] as const;
+
+/** Pantallas disponibles en esta sub-fase (las demás llegan en 2b y 2c). */
+export const PANTALLAS_DISPONIBLES = 3;
+
+export interface GuiaCampo {
+  campo: string;
+  significa: string;
+  quien: string;
+}
+
+export interface GuiaPantalla {
+  titulo: string;
+  subtitulo: string;
+  actividad: string;
+  campos: GuiaCampo[];
+  regla: string;
+}
+
+export const GUIA: Record<1 | 2 | 3, GuiaPantalla> = {
+  1: {
+    titulo: "Identificación del lote",
+    subtitulo: "Vincular la maceración a la uva recibida y a su orden.",
+    actividad: "Actividad 4 · Anexo A, bloque A",
+    campos: [
+      { campo: "Código de lote", significa: "Identifica la uva recibida.", quien: "Lista de lotes existentes de recepción; el operario elige." },
+      { campo: "Producto asociado", significa: "Vino que se elaborará.", quien: "Automático desde la orden vinculada al lote; solo lectura." },
+      { campo: "Orden / entrega de trituración", significa: "Documento que identifica la uva entregada a maceración.", quien: "Seleccionar orden existente; si no está digitalizada, ingresar referencia comprobable." },
+      { campo: "Campaña / fecha", significa: "Periodo de producción y fecha de operación.", quien: "Elegir campaña del catálogo; fecha local propuesta por la web, confirmar." },
+      { campo: "Tanque de maceración", significa: "Recipiente donde permanecen mosto y pieles.", quien: "Lista de tanques asignados y disponibles; el operario confirma código físico." },
+      { campo: "Variedad de uva", significa: "Tipo de uva del lote.", quien: "Automático desde recepción; no se escribe nuevamente." },
+      { campo: "Operario ejecutor", significa: "Persona que realiza el trabajo.", quien: "Lista de usuarios de Producción; confirmar ejecutor. Guardar también usuario registrador." },
+      { campo: "ID de maceración", significa: "Código único de esta operación, distinto del lote.", quien: "Generación automática; buscar ficha abierta para evitar duplicados." },
+      { campo: "Identidad / contacto existente", significa: "Confirma coincidencia de etiqueta, orden y entrega.", quien: "Sí/No; si ya hubo trituración, permitir registrar hora real aunque falten requisitos." },
+    ],
+    regla: "No habilitar un inicio ordinario si la identidad no coincide. Si ya existe contacto, guardar el hecho y avisar a Calidad; no impedir que se registre.",
+  },
+  2: {
+    titulo: "Parámetros y capacidad del tanque",
+    subtitulo: "Cargar las condiciones aprobadas según la variedad y reservar equipos.",
+    actividad: "Actividades 1, 2 y 5 · Anexo A, bloque A; anexos B y C",
+    campos: [
+      { campo: "Parámetros de maceración", significa: "Conjunto de condiciones autorizadas para la uva y producto.", quien: "Lista de perfiles aprobados compatibles; único perfil: carga automática; varios: seleccionar el autorizado." },
+      { campo: "Tiempo mínimo", significa: "Menor duración de contacto permitida.", quien: "Enología fija el valor en configuración; web lo muestra sin editar." },
+      { campo: "Tiempo objetivo", significa: "Duración que se busca alcanzar al completar la separación.", quien: "Enología lo fija; web lo recupera del perfil, no lo calcula por variedad." },
+      { campo: "Tiempo máximo", significa: "Mayor duración autorizada.", quien: "Enología lo fija; web alerta si se excede." },
+      { campo: "Límite real de trabajo (L)", significa: "Máxima carga autorizada del tanque, no capacidad nominal.", quien: "Catálogo de equipos (Anexo C), confirmado por Planta." },
+      { campo: "Contenido existente (L)", significa: "Cantidad que ya hay dentro del tanque.", quien: "Operario verifica inventario y tanque; debe estar vacío para flujo habitual." },
+      { campo: "Carga prevista (L)", significa: "Mezcla de uva triturada que se planea introducir.", quien: "Planta registra cantidad con soporte de medición; unidad compatible." },
+      { campo: "Capacidad disponible (L)", significa: "Espacio que se puede usar.", quien: "Automático: límite real menos contenido; comparar con carga." },
+      { campo: "Tiempo previsto para separar", significa: "Duración estimada del escurrido/prensado hasta terminar.", quien: "Planta estima por equipo, carga y registros; Enología aprueba. Se recupera de perfil/orden." },
+      { campo: "Preparación / aviso previo", significa: "Margen para alistar equipos y anticipación total de aviso.", quien: "Margen aprobado por Planta/Enología; aviso = margen + separación." },
+    ],
+    regla:
+      "Bloquear inicio ordinario sin perfil, límite real acreditado, capacidad suficiente o reserva confirmada. Las cifras del boceto son ilustrativas, no valores precargados de producción. Mostrar detalle del rango de temperatura, frecuencia, punto y criterio del perfil. Planta selecciona equipo, receptor y personal y confirma reserva.",
+  },
+  3: {
+    titulo: "Preparación de equipos y alarmas",
+    subtitulo: "Verificar físicamente los recursos antes del nuevo contacto.",
+    actividad: "Actividades 3, 5 y 6 · Anexo A, bloque B; Anexo C",
+    campos: [
+      { campo: "Identidad del lote y orden", significa: "Coincidencia de códigos físicos y documentos.", quien: "Operario marca Sí/No después de revisar." },
+      { campo: "Perfil aprobado y vigente", significa: "Condiciones firmadas antes de triturar.", quien: "Web verifica estado, vigencia y versión; operario confirma consulta." },
+      { campo: "Recipiente y línea limpios", significa: "Ausencia de residuos, suciedad, daños y fugas.", quien: "Sí/No tras inspección y consulta de limpieza; fecha, ID y responsable." },
+      { campo: "Capacidad / cierre / venteos", significa: "Espacio suficiente, cierre correcto y salidas de gases libres.", quien: "Sí/No tras revisión física y límite del catálogo." },
+      { campo: "Equipo de carga, separación y receptor", significa: "Medios libres y aptos para operar.", quien: "Planta confirma reserva; operario comprueba códigos, conexiones y estado." },
+      { campo: "Termómetro verificado", significa: "Instrumento con control vigente y sonda limpia.", quien: "Sí/No; registrar ID y referencia de verificación." },
+      { campo: "Reloj, alarma y respaldo", significa: "Hora correcta, aviso recibido y temporizador alternativo.", quien: "Prueba real; guardar hora, resultado y responsable." },
+      { campo: "Operario y relevo / acceso", significa: "Personal asignado y ficha disponible.", quien: "Sí/No; confirmar nombres y acceso de respaldo." },
+      { campo: "Validar preparación", significa: "Comprueba todos los requisitos críticos.", quien: "Si No, registrar hallazgo, corregir y repetir sin borrar respuesta inicial." },
+    ],
+    regla: "Validar preparación solo con requisitos críticos acreditados. Si el contacto ya empezó, conservar inicio y registrar desviación sin bloquear las acciones físicas de protección.",
+  },
+};
+
+/** Comprobaciones de la pantalla 03 (texto del boceto). */
+export const COMPROBACIONES = [
+  { clave: "identidad", texto: "Identidad del lote y orden coinciden" },
+  { clave: "perfil", texto: "Perfil aprobado y vigente" },
+  { clave: "limpieza", texto: "Recipiente y línea limpios, sin daños ni residuos" },
+  { clave: "capacidad", texto: "Capacidad verificada; cierre y venteos operativos" },
+  { clave: "equipos", texto: "Equipo de carga, separación y receptor disponibles" },
+  { clave: "termometro", texto: "Termómetro verificado y sonda limpia" },
+  { clave: "alarma", texto: "Reloj y alarma probados; respaldo disponible" },
+  { clave: "personal", texto: "Operario y relevo asignados; acceso a ficha" },
+] as const;
+
+export type ClaveComprobacion = (typeof COMPROBACIONES)[number]["clave"];
+
+export const NOTA_PANTALLA_3 = "Registrar la referencia y el responsable de cada comprobación.";
+export const NOTA_PANTALLA_1 = "Seleccione un lote existente. No genere otro código para el mismo producto.";
+
+/** Fuente de la hora del primer contacto (pantalla 04 de la guía). */
+export const FUENTES_HORA = ["Registro de trituración", "Soporte de contingencia", "Otro documentado"] as const;
+
+/** Tipos de incidencia de la guía (sección «Registro de incidencias»). */
+export const TIPOS_INCIDENCIA_MACERACION = [
+  "Identidad",
+  "Capacidad",
+  "Perfil",
+  "Temperatura",
+  "Fuga",
+  "Contaminación",
+  "Alarma",
+  "Atraso",
+  "Omisión",
+  "Otro",
+] as const;
+
+export const MOMENTOS_MACERACION = PANTALLAS_MACERACION.map((p, i) => `${String(i + 1).padStart(2, "0")} · ${p}`);
+
+export const MENSAJE_SIN_PERFIL = "No existe configuración aprobada para esta uva y producto";

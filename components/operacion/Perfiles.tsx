@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { BadgeCheck, CopyPlus, Save } from "lucide-react";
+import { BadgeCheck, CopyPlus, Plus, Save } from "lucide-react";
 import { motivoSinRol, puede } from "@/lib/config/permisos";
 import { getCatalogo } from "@/lib/catalogos/almacen";
 import { VARIEDADES_UVA } from "@/lib/config/recepcion";
@@ -14,11 +14,13 @@ import {
   guardarBorradorPerfil,
   guardarPerfiles,
   nuevaVersion,
+  nuevoBorrador,
   type DefinicionPerfil,
   type PerfilParametros,
 } from "@/lib/operacion/perfiles";
 import type { FirmaRol } from "@/lib/trituracion/tipos";
 import { fechaHora } from "@/components/lote/InformeLote";
+import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
 import { Aviso, FormField, NumeroInput, StyledInput, StyledSelect, inputBaseClasses } from "@/components/recepcion/WizardUI";
 import { AvisoParametrosPorCompletar } from "./Basicos";
 
@@ -36,7 +38,9 @@ export function EditorPerfil({ def, inicial, onCambio }: { def: DefinicionPerfil
   const actuando = useActuando();
   const [p, setP] = useState(inicial);
   const [mensaje, setMensaje] = useState<{ tono: "ok" | "error"; texto: string } | null>(null);
-  const editable = p.estado === "borrador";
+  const rolesEdicion = def.rolesEdicion ?? def.rolesAprobacion;
+  const puedeEditar = !!actuando && puede(actuando.usuario.roles, rolesEdicion);
+  const editable = p.estado === "borrador" && puedeEditar;
   const faltan = faltantesPerfil(def, p);
   const puedeAprobar = !!actuando && puede(actuando.usuario.roles, def.rolesAprobacion);
   const productos = getCatalogo("productos").filter((x) => x.activo);
@@ -111,6 +115,8 @@ export function EditorPerfil({ def, inicial, onCambio }: { def: DefinicionPerfil
           <FormField key={c.clave} label={c.etiqueta} required={c.requerido} ayuda={c.ayuda ?? "Vacío = por definir (no es cero)"}>
             {c.tipo === "texto" ? (
               <StyledInput disabled={!editable} value={p.valores[c.clave] ?? ""} onChange={(e) => setValor(c.clave, e.target.value)} />
+            ) : c.tipo === "duracion" ? (
+              <CampoDuracion deshabilitado={!editable} valor={p.valores[c.clave] ?? ""} onCambiar={(v) => setValor(c.clave, v)} />
             ) : (
               <NumeroInput disabled={!editable} unidad={c.tipo === "minutos" ? "min" : c.unidad} value={p.valores[c.clave] ?? ""} onChange={(v) => setValor(c.clave, v)} placeholder="—" />
             )}
@@ -128,12 +134,13 @@ export function EditorPerfil({ def, inicial, onCambio }: { def: DefinicionPerfil
       <FormField label="Fundamento técnico" required>
         <textarea disabled={!editable} rows={2} value={p.fundamento} onChange={(e) => set({ fundamento: e.target.value })} className={`${inputBaseClasses} resize-y`} />
       </FormField>
-      {editable && <AvisoParametrosPorCompletar faltantes={faltan} accion="La aprobación del perfil" />}
+      {p.estado === "borrador" && !puedeEditar && <Aviso tono="info" titulo={`${motivoSinRol(rolesEdicion)} para editar este borrador`} />}
+      {p.estado === "borrador" && <AvisoParametrosPorCompletar faltantes={faltan} accion="La aprobación del perfil" />}
       {mensaje && <Aviso tono={mensaje.tono} titulo={mensaje.texto} />}
       <div className="flex flex-wrap gap-2">
-        {editable ? (
+        {p.estado === "borrador" ? (
           <>
-            <button type="button" onClick={guardar} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine">
+            <button type="button" onClick={guardar} disabled={!editable} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine">
               <Save className="w-4 h-4" /> Guardar borrador
             </button>
             <button
@@ -148,11 +155,103 @@ export function EditorPerfil({ def, inicial, onCambio }: { def: DefinicionPerfil
             {!puedeAprobar && <p className="w-full text-xs font-bold text-amber-900">{motivoSinRol(def.rolesAprobacion)} para aprobar.</p>}
           </>
         ) : (
-          <button type="button" onClick={versionNueva} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine">
+          <button
+            type="button"
+            onClick={versionNueva}
+            disabled={!puedeEditar}
+            title={puedeEditar ? undefined : motivoSinRol(rolesEdicion)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine disabled:opacity-50"
+          >
             <CopyPlus className="w-4 h-4" /> Crear nueva versión (v{p.version + 1})
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Duración en horas y minutos; se guarda en minutos (texto). */
+export function CampoDuracion({ valor, onCambiar, deshabilitado }: { valor: string; onCambiar: (v: string) => void; deshabilitado?: boolean }) {
+  const total = /^\d+$/.test(valor.trim()) ? Number(valor) : null;
+  const [h, setH] = useState(total === null ? "" : String(Math.floor(total / 60)));
+  const [m, setM] = useState(total === null ? "" : String(total % 60));
+  const actualizar = (hh: string, mm: string) => {
+    setH(hh);
+    setM(mm);
+    if (hh.trim() === "" && mm.trim() === "") return onCambiar("");
+    const nh = hh.trim() === "" ? 0 : Number(hh);
+    const nm = mm.trim() === "" ? 0 : Number(mm);
+    if (!Number.isInteger(nh) || !Number.isInteger(nm) || nh < 0 || nm < 0 || nm > 59) return onCambiar("x");
+    onCambiar(String(nh * 60 + nm));
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <NumeroInput disabled={deshabilitado} unidad="h" value={h} onChange={(v) => actualizar(v, m)} placeholder="—" />
+      <NumeroInput disabled={deshabilitado} unidad="min" value={m} onChange={(v) => actualizar(h, v)} placeholder="—" />
+      {total !== null && <span className="text-xs font-medium text-slate-500 whitespace-nowrap">{total} min</span>}
+    </div>
+  );
+}
+
+/** Lista de perfiles de un tipo: crear, abrir y editar o aprobar. */
+export function SeccionPerfiles({ def }: { def: DefinicionPerfil }) {
+  const actuando = useActuando();
+  const [perfiles, setPerfiles] = useState<PerfilParametros[]>(() => getPerfiles().filter((p) => p.tipo === def.tipo));
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const recargar = () => setPerfiles(getPerfiles().filter((p) => p.tipo === def.tipo));
+  const rolesEdicion = def.rolesEdicion ?? def.rolesAprobacion;
+  const puedeCrear = !!actuando && puede(actuando.usuario.roles, rolesEdicion);
+  const lista = [...perfiles].sort((a, b) => a.codigo.localeCompare(b.codigo) || b.version - a.version);
+  return (
+    <div className="flex flex-col gap-3">
+      {def.descripcion && <p className="text-sm font-medium text-slate-600">{def.descripcion}</p>}
+      <button
+        type="button"
+        disabled={!puedeCrear}
+        title={puedeCrear ? undefined : motivoSinRol(rolesEdicion)}
+        onClick={() => {
+          const ahora = new Date().toISOString();
+          const p = nuevoBorrador(def, getPerfiles(), { variedad: "", productoId: "", etapa: "" }, firmaActiva(), ahora);
+          guardarBorradorPerfil(p, ahora);
+          recargar();
+          setAbierto(p.id);
+        }}
+        className="self-start inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-marine text-white text-sm font-bold disabled:bg-slate-200 disabled:text-slate-500"
+      >
+        <Plus className="w-4 h-4" /> Nuevo perfil
+      </button>
+      {!puedeCrear && <p className="text-xs font-medium text-slate-500">{motivoSinRol(rolesEdicion)} para crear o editar; aprueba {def.rolesAprobacion.join(" o ")}.</p>}
+      {lista.length === 0 ? (
+        <p className="text-sm font-medium text-slate-500">Aún no hay perfiles.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+          {lista.map((p) => (
+            <li key={p.id} className="p-3">
+              <button type="button" onClick={() => setAbierto(abierto === p.id ? null : p.id)} className="w-full flex flex-wrap items-center gap-2 text-left text-sm font-bold text-marine">
+                <span className="font-mono">
+                  {p.codigo} v{p.version}
+                </span>
+                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-700">{NOMBRE_ESTADO_PERFIL[p.estado]}</span>
+                <EtiquetaDemo de={p} />
+                <span className="text-xs font-medium text-slate-500">{[p.alcance.variedad, p.alcance.etapa].filter(Boolean).join(" · ") || "Sin alcance"}</span>
+              </button>
+              {abierto === p.id && (
+                <div className="mt-3">
+                  <EditorPerfil
+                    key={p.id + p.updatedAt}
+                    def={def}
+                    inicial={p}
+                    onCambio={(nuevo) => {
+                      recargar();
+                      setAbierto(nuevo.id);
+                    }}
+                  />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

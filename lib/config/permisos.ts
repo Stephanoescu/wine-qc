@@ -41,6 +41,8 @@ export const FIRMAS = {
   gapsAprobacion: { etiqueta: "Aprobado por", roles: ["Enología", "Producción/Planta"] },
   gapsResponsable: { etiqueta: "Responsable de comprobación", roles: ["Mantenimiento", "Producción/Planta"] },
   comprobacionMantenimiento: { etiqueta: "Responsable de Mantenimiento", roles: MANTENIMIENTO },
+  // Maceración (Fase 2)
+  macReserva: { etiqueta: "Reserva confirmada por (Planta)", roles: PRODUCCION },
 } as const satisfies Record<string, ReglaFirma>;
 
 export type TipoFirma = keyof typeof FIRMAS;
@@ -55,6 +57,9 @@ export const ACCIONES = {
   editarInstrumentos: ["Mantenimiento", "Laboratorio", "Calidad"],
   editarProductos: CALIDAD_ENOLOGIA,
   ajustarContenido: ["Producción/Planta", "Calidad"],
+  // Maceración (Fase 2)
+  validarPreparacionMac: OPERARIO_PRODUCCION,
+  ejecutorMaceracion: OPERARIO_PRODUCCION,
 } as const satisfies Record<string, readonly RolUsuario[]>;
 
 /** Roles del usuario que valen para una firma. */

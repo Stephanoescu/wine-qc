@@ -163,11 +163,11 @@ export default function InicioPage() {
             primary
           />
           <ProcedimientoCard
-            href="#"
+            href="/maceracion"
             icon={Hourglass}
             title="Maceración"
             description="Contacto pelicular controlado: perfil aprobado, reloj desde el primer contacto, alertas, controles y separación."
-            disabled
+            badge="Nuevo"
           />
           <ProcedimientoCard
             href="#"

@@ -1,0 +1,86 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { LineChart, SlidersHorizontal, Wrench } from "lucide-react";
+import { getElemento } from "@/lib/catalogos/almacen";
+import { getMaceraciones } from "@/lib/maceracion/almacen";
+import { TITULO_MACERACION } from "@/lib/maceracion/textos";
+import { NOMBRE_ESTADO_MACERACION, type EstadoMaceracion, type Maceracion } from "@/lib/maceracion/tipos";
+import { useEsCliente } from "@/lib/use-es-cliente";
+import { EncabezadoPagina } from "@/components/comun/EncabezadoPagina";
+import { ListadoOperaciones } from "@/components/operacion/ListadoOperaciones";
+import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
+
+const ESTADOS = Object.keys(NOMBRE_ESTADO_MACERACION) as EstadoMaceracion[];
+
+export default function MaceracionPage() {
+  const esCliente = useEsCliente();
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      <EncabezadoPagina volverHref="/inicio" volverTexto="Inicio" titulo="Maceración" />
+      <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
+        <div>
+          <h1 className="text-2xl font-black text-marine">{TITULO_MACERACION}</h1>
+          <p className="text-sm font-medium text-slate-500">Lote, ID, tanque, parámetros aplicados, inicio real, tiempo transcurrido, próxima alerta y estado.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/maceracion/parametros" className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold text-marine hover:bg-slate-50">
+            <SlidersHorizontal className="w-4 h-4" /> Parámetros de maceración
+          </Link>
+          <Link href="/configuracion/equipos" className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold text-marine hover:bg-slate-50">
+            <Wrench className="w-4 h-4" /> Equipos
+          </Link>
+          <span className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 text-sm font-bold text-slate-400" title="Sub-fase 2d">
+            <LineChart className="w-4 h-4" /> Seguimiento SPC · próximamente
+          </span>
+        </div>
+        {esCliente ? <Listado /> : <p className="text-marine font-bold text-center py-20">Cargando...</p>}
+      </main>
+    </div>
+  );
+}
+
+function Listado() {
+  const router = useRouter();
+  const fichas = getMaceraciones();
+  const filas = fichas.map((m) => ({
+    id: m.id,
+    codigo: m.codigo,
+    lotes: [m.identificacion.codigoLote],
+    estado: m.estado,
+    abierta: m.estado !== "cancelada" && m.estado !== "evaluacion",
+    updatedAt: m.updatedAt,
+    m,
+  }));
+  return (
+    <ListadoOperaciones
+      operaciones={filas}
+      estados={ESTADOS}
+      nombreEstado={(e) => NOMBRE_ESTADO_MACERACION[e as EstadoMaceracion]}
+      hrefDe={(o) => `/maceracion/${encodeURIComponent(o.id)}`}
+      onNuevo={() => router.push("/maceracion/nueva")}
+      etiquetaNuevo="Nueva maceración"
+      vacio="Aún no hay maceraciones."
+      detalle={(o) => <Detalle m={o.m} />}
+    />
+  );
+}
+
+function Detalle({ m }: { m: Maceracion }) {
+  const t = m.identificacion.tanqueId ? getElemento("tanques", m.identificacion.tanqueId)?.codigo : null;
+  const p = m.parametros.perfil;
+  return (
+    <span className="flex flex-wrap gap-x-2">
+      <span>
+        {m.identificacion.codigoLote || "Sin lote"} <EtiquetaDemo de={m} />
+      </span>
+      <span>· {t ?? "sin tanque"}</span>
+      <span>· {p ? `${p.codigo} v${p.version}` : "sin perfil"}</span>
+      <span>· inicio {m.identificacion.contactoPrevio ? `${m.identificacion.contactoPrevio.fecha.split("-").reverse().join("/")} ${m.identificacion.contactoPrevio.hora}` : "—"}</span>
+      <span>· transcurrido — · próxima alerta —</span>
+      <strong className="text-marine">· {NOMBRE_ESTADO_MACERACION[m.estado]}</strong>
+    </span>
+  );
+}

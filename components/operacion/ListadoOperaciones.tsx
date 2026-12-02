@@ -19,6 +19,7 @@ export function ListadoOperaciones<T extends OperacionListable>({
   onNuevo,
   etiquetaNuevo = "Nuevo",
   vacio = "Aún no hay operaciones.",
+  detalle,
 }: {
   operaciones: T[];
   estados: readonly string[];
@@ -27,6 +28,8 @@ export function ListadoOperaciones<T extends OperacionListable>({
   onNuevo: () => void;
   etiquetaNuevo?: string;
   vacio?: string;
+  /** Detalle de cada fila (por defecto: lotes, estado y fecha). */
+  detalle?: (o: T) => React.ReactNode;
 }) {
   const [q, setQ] = useState("");
   const [estado, setEstado] = useState<string>("todos");
@@ -59,9 +62,13 @@ export function ListadoOperaciones<T extends OperacionListable>({
               <Link href={hrefDe(o)} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                 <div className="flex-1 min-w-0">
                   <p className="font-mono text-sm font-bold text-marine truncate">{o.codigo}</p>
-                  <p className="text-xs text-slate-500 truncate">
-                    {o.lotes.join(", ") || "Sin lote"} · {nombreEstado(o.estado)} · {fechaHora(o.updatedAt)}
-                  </p>
+                  {detalle ? (
+                    <div className="text-xs text-slate-500">{detalle(o)}</div>
+                  ) : (
+                    <p className="text-xs text-slate-500 truncate">
+                      {o.lotes.join(", ") || "Sin lote"} · {nombreEstado(o.estado)} · {fechaHora(o.updatedAt)}
+                    </p>
+                  )}
                 </div>
                 <span className="text-xs font-bold text-gold-dark">{o.abierta ? "Continuar" : "Abrir"}</span>
                 <ChevronRight className="w-4 h-4 text-slate-400" />

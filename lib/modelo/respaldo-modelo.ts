@@ -3,6 +3,8 @@
 // incidencias, relevos y perfiles. Se fusionan por id: entra lo que
 // no existe y, si existe, queda la versión más reciente.
 // ============================================================
+import { getMaceraciones, reemplazarMaceraciones } from "@/lib/maceracion/almacen";
+import type { Maceracion } from "@/lib/maceracion/tipos";
 import { tieneId, type Resultado } from "@/lib/almacen/local";
 import { getCatalogo, reemplazarCatalogo } from "@/lib/catalogos/almacen";
 import type { Campania, Equipo, Instrumento, Producto, Tanque } from "@/lib/catalogos/tipos";
@@ -22,6 +24,7 @@ export interface DatosModelo {
   incidencias: Incidencia[];
   relevos: Relevo[];
   perfiles: PerfilParametros[];
+  maceraciones: Maceracion[];
 }
 
 export type ClaveModelo = keyof DatosModelo;
@@ -36,6 +39,7 @@ export const NOMBRE_DATO_MODELO: Record<ClaveModelo, string> = {
   incidencias: "Incidencias",
   relevos: "Relevos",
   perfiles: "Perfiles de parámetros",
+  maceraciones: "Fichas de maceración",
 };
 
 export const CLAVES_MODELO = Object.keys(NOMBRE_DATO_MODELO) as ClaveModelo[];
@@ -51,6 +55,7 @@ export function datosModelo(): DatosModelo {
     incidencias: getIncidencias(),
     relevos: getRelevos(),
     perfiles: getPerfiles(),
+    maceraciones: getMaceraciones(),
   };
 }
 
@@ -74,6 +79,7 @@ const MARCA: Record<ClaveModelo, (x: never) => string> = {
   incidencias: (x: Incidencia) => [x.creadoEn, ...x.seguimiento.map((s) => s.fecha), ...x.estados.map((e) => e.fecha)].sort().pop() ?? "",
   relevos: (x: Relevo) => x.recepcion?.fecha ?? x.creadoEn,
   perfiles: (x: PerfilParametros) => x.updatedAt ?? "",
+  maceraciones: (x: Maceracion) => x.updatedAt ?? "",
 } as Record<ClaveModelo, (x: never) => string>;
 
 export interface PlanDato<T> {
@@ -123,6 +129,7 @@ export function aplicarModelo(plan: PlanModelo): Resultado {
   if (cambia("incidencias")) escritos.push(reemplazarIncidencias(plan.incidencias.resultado));
   if (cambia("relevos")) escritos.push(reemplazarRelevos(plan.relevos.resultado));
   if (cambia("perfiles")) escritos.push(guardarPerfiles(plan.perfiles.resultado));
+  if (cambia("maceraciones")) escritos.push(reemplazarMaceraciones(plan.maceraciones.resultado));
   return escritos.find((r) => !r.ok) ?? { ok: true };
 }
 

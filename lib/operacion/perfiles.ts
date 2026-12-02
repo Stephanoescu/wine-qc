@@ -16,7 +16,8 @@ import type { FirmaRol } from "@/lib/trituracion/tipos";
 export interface CampoPerfil {
   clave: string;
   etiqueta: string;
-  tipo: "numero" | "minutos" | "texto";
+  /** «duracion»: se ingresa en horas y minutos y se guarda en minutos. */
+  tipo: "numero" | "minutos" | "duracion" | "texto";
   unidad?: string;
   /** Requerido para aprobar (vacío = «Parámetros por completar»). */
   requerido: boolean;
@@ -32,6 +33,10 @@ export interface DefinicionPerfil {
   prefijo: string;
   /** Roles que aprueban. */
   rolesAprobacion: readonly RolUsuario[];
+  /** Roles que crean y editan borradores (por defecto, los que aprueban). */
+  rolesEdicion?: readonly RolUsuario[];
+  /** Texto de ayuda para la pantalla de configuración. */
+  descripcion?: string;
   campos: CampoPerfil[];
   /** Reglas entre campos (p. ej. mínimo ≤ objetivo ≤ máximo). */
   validar?: (valores: Record<string, string>) => string[];
@@ -84,7 +89,7 @@ export interface PerfilUsado {
 // ─────────────────────────────────────────
 function valorValido(c: CampoPerfil, texto: string): boolean {
   if (c.tipo === "texto") return texto.trim() !== "";
-  return validarNumero(texto, { min: c.min ?? 0, max: c.max, entero: c.tipo === "minutos" }).valor !== null;
+  return validarNumero(texto, { min: c.min ?? 0, max: c.max, entero: c.tipo === "minutos" || c.tipo === "duracion" }).valor !== null;
 }
 
 /** Campos requeridos vacíos o inválidos, y reglas entre campos. */
@@ -204,12 +209,19 @@ export function usarPerfil(p: PerfilParametros, ahora: string): PerfilUsado {
   };
 }
 
-// ─────────────────────────────────────────
-// Tipos registrados y almacén
-// ─────────────────────────────────────────
-/** Cada módulo registra su tipo de perfil (Maceración en la Fase 2, Dosificación en la 3, Trasiego en la 4). */
-export const DEFINICIONES_PERFIL: Record<string, DefinicionPerfil> = {};
+/** «5 h 45 min (345 min)» a partir de minutos en texto. */
+export function textoDuracion(minutosTexto: string, conMinutos = true): string {
+  const n = validarNumero(minutosTexto, { min: 0, entero: true }).valor;
+  if (n === null) return "—";
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  const hm = h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
+  return conMinutos ? `${hm} (${n} min)` : hm;
+}
 
+// ─────────────────────────────────────────
+// Almacén (los tipos de perfil se registran en lib/perfiles-tipos.ts)
+// ─────────────────────────────────────────
 export const CLAVE_PERFILES = "wine_qc_perfiles";
 
 export function getPerfiles(): PerfilParametros[] {
