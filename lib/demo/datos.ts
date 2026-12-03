@@ -130,7 +130,7 @@ export interface ResumenDemo {
   perfilMaceracion: "creado" | "ya_estaba" | "omitido";
   /** Maceraciones DEMO A, B y C (2b): creadas, ya estaban o el error. */
   maceraciones: string;
-  /** Perfil PD-001 y operaciones DOS-0001 (orden autorizada) y DOS-0002 (en análisis). */
+  /** Perfil PD-001 y operaciones DOS-0001 (cerrada), DOS-0002 (borrador, pantalla 2) y DOS-0003 (cerrada sin corrección). */
   dosificaciones: string;
   /** Inventario de DEMO-010 en T-04 y TRA-0001 cerrada. */
   trasiegos: string;
@@ -147,9 +147,10 @@ export interface ResumenDemo {
  * - DEMO-005: LIBERADO, triturado y entregado a T-02 ayer (maceración B: 385 min, evaluación pendiente);
  * - DEMO-006: LIBERADO, triturado y entregado a T-01 hoy (maceración C: en contacto, el reloj corre);
  * - DEMO-007, DEMO-008 y DEMO-009: triturados hace dos días y entregados a T-03 (500 L cada uno = 1 500 L);
- * - Dosificación: PD-001 v1 DEMO, DOS-0001 (T-03, orden autorizada) y DOS-0002 (T-01, en análisis);
+ * - Dosificación: PD-001 v1 DEMO, DOS-0001 (T-03, cerrada), DOS-0002 (T-01, borrador desde la pantalla 2)
+ *   y DOS-0003 (T-02, cerrada sin corrección);
  * - DEMO-010: vino en T-04 como inventario inicial verificado (4 900 L), TRA-0001 cerrada (T-04 → T-06)
- *   y TRA-0002 (T-06 → T-02) con la preparación validada, sin iniciar;
+ *   y TRA-0002 (T-06 → T-02) en borrador desde la pantalla 03;
  * - catálogos DEMO: tanques T-01 a T-05, equipos, instrumentos, producto y campaña;
  * - perfil de maceración PM-001 v1 aprobado (DEMO);
  * - tabla de gaps aprobada «DEMO — valores ficticios» (solo si no hay otra tabla).
