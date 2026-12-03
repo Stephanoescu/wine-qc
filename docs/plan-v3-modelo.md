@@ -166,7 +166,13 @@ Los bocetos son **referencia visual**. Sus valores son ficticios y **nunca** se 
   - el fin físico genera los movimientos de vaciado: litros de líquido declarados (salida del tanque y entrada al receptor con el lote) y, con «Separación completa = Sí», el resto como «Salida de sólidos» con destino y responsable;
   - «Conforme» queda bloqueado con cualquier desviación o incidencia de la ficha, aunque esté cerrada (lo correcto es «Desviación evaluada»);
   - datos DEMO: A (DEMO-004, 370 min, Conforme), B (DEMO-005, 385 min, «Atraso», pendiente y retener) y C (DEMO-006, en contacto con el reloj corriendo).
-- **2c:** alertas completas (centro de avisos, sonido, notificación, estados emitida / vista / atendida), seguimiento del metanol, informe imprimible y CSV, y enmiendas.
+- **2c (implementada, pendiente de revisión):**
+  - alertas en la app: prealerta, objetivo, hora máxima y control vencido, emitidas una sola vez según las horas guardadas (aviso tardío si la app estuvo cerrada); estados emitida / vista / atendida; campana en el encabezado, banner, sonido y notificación del navegador; «Modelo: las alertas requieren la app abierta»;
+  - atender una prealerta con algún No crea la incidencia «Alarma»; «Atraso» sigue creándose en el fin físico;
+  - metanol en la pantalla 07: registros con repeticiones, ID único entre fichas, mg/L vacío si está pendiente, especificación como campo de cada registro (solo Calidad la edita);
+  - informe A–H imprimible (`/maceracion/[id]/informe`) con CSV de controles, alertas e incidencias, y CSV del listado de fichas (base del SPC);
+  - enmiendas en las pantallas 04 y 06 (incluye la fuente de la hora): corrige y firma Calidad o Enología; recalcula duración, evaluación e incidencia, anula y recrea los movimientos y marca la evaluación como desactualizada;
+  - DEMO: A y B con prealerta y objetivo atendidos; B con la hora máxima vista y cerrada al fin físico; metanol pendiente.
 - **2d:** la vista SPC.
 
 **Prioridad acordada para la tesis:** antes de la 2c se adelantan las pantallas clave de Dosificación y de Trasiego, con datos DEMO terminados y capturas a 1200 px (ver Fases 3 y 4).

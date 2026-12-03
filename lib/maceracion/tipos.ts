@@ -3,6 +3,7 @@
 // 2a: identificación, parámetros y capacidad, preparación.
 // 2b: inicio y carga, vigilancia básica, separación y evaluación.
 // ============================================================
+import type { Enmienda } from "@/lib/operacion/enmiendas";
 import type { FirmaHecho } from "@/lib/operacion/incidencias";
 import type { PerfilUsado } from "@/lib/operacion/perfiles";
 import type { FirmaRol } from "@/lib/trituracion/tipos";
@@ -162,6 +163,39 @@ export interface EvaluacionMaceracion {
   fecha: string;
 }
 
+/** Estado analítico del metanol (independiente del cierre operativo). */
+export type EstadoMetanol = "pendiente" | "validado" | "observado";
+export const NOMBRE_ESTADO_METANOL: Record<EstadoMetanol, string> = { pendiente: "Pendiente", validado: "Validado", observado: "Observado" };
+
+/** Etapa de muestreo fija según el SW. */
+export const ETAPA_MUESTREO_METANOL = "Vino terminado antes del envasado";
+/** Volumen de muestra según el SW (se confirma la toma real). */
+export const VOLUMEN_MUESTRA_METANOL_ML = "250";
+
+/** Pantalla 07 · seguimiento del metanol (cada registro se conserva; las repeticiones no sobrescriben). */
+export interface RegistroMetanol {
+  id: string;
+  estado: EstadoMetanol;
+  /** Código único de la muestra (no se duplica entre fichas). */
+  idMuestra: string;
+  /** Volumen real tomado (mL) y confirmación de toma y etiqueta. */
+  volumenMl: string;
+  tomaConfirmada: boolean;
+  muestreo: { punto: string; fecha: FechaHora; muestreador: string; etiqueta: string; entrega: string; receptor: string };
+  /** mg/L del informe validado; vacío mientras está pendiente (nunca 0 ni calculado desde el tiempo). */
+  resultadoMgL: string;
+  informe: string;
+  metodo: string;
+  laboratorio: string;
+  /** AAAA-MM-DD */
+  fechaAnalisis: string;
+  /** Observado: qué se observa del resultado. */
+  observacion: string;
+  /** Especificación vigente de Calidad (máximo, mg/L); vacío = sin definir. */
+  especificacion: string;
+  registro: Digitacion;
+}
+
 export interface Maceracion {
   version: 1;
   id: string;
@@ -212,6 +246,9 @@ export interface Maceracion {
   vigilancia: { controles: ControlTemperatura[] };
   separacion: SeparacionMaceracion;
   evaluaciones: EvaluacionMaceracion[];
+  metanol: RegistroMetanol[];
+  /** Correcciones de datos ya registrados (valor anterior y nuevo, motivo, autor). */
+  enmiendas?: Enmienda[];
   cancelacion?: { motivo: string; por: FirmaHecho; fecha: string };
   creadoEn: string;
   updatedAt: string;

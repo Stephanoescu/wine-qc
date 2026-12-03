@@ -3,6 +3,7 @@
 import { CLAVES_MODELO, NOMBRE_DATO_MODELO } from "@/lib/modelo/respaldo-modelo";
 import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
 import { SelectorUsuario } from "@/components/demo/SelectorUsuario";
+import { CentroAvisos } from "@/components/maceracion/Avisos";
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -579,6 +580,7 @@ export default function ReportesPage() {
             + <span className="hidden sm:inline">Nuevo lote</span>
             <span className="sm:hidden">Nuevo</span>
           </Link>
+          <CentroAvisos />
           <SelectorUsuario />
         </div>
       </header>

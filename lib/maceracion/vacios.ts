@@ -54,5 +54,6 @@ export function normalizarMaceracion(m: Maceracion): Maceracion {
     vigilancia: { controles: x.vigilancia?.controles ?? [] },
     separacion: { ...separacionVacia(), ...(x.separacion ?? {}) },
     evaluaciones: x.evaluaciones ?? [],
+    metanol: x.metanol ?? [],
   };
 }

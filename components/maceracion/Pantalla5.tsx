@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Thermometer } from "lucide-react";
+import { BellRing, Thermometer } from "lucide-react";
 import { getElemento } from "@/lib/catalogos/almacen";
 import { ACCIONES, motivoSinRol, puede } from "@/lib/config/permisos";
 import { useActuando } from "@/lib/demo/usuarios";
@@ -13,6 +13,9 @@ import type { ControlTemperatura, Maceracion } from "@/lib/maceracion/tipos";
 import { fechaLocalHoy } from "@/lib/recepcion/borrador";
 import { formatear } from "@/lib/recepcion/validacion";
 import { useReloj } from "@/lib/use-reloj";
+import { NOMBRE_ALERTA, NOTA_MODELO_ALERTAS, alertasDe, estaPendiente, textoEstadoAlerta, type AlertaMaceracion } from "@/lib/maceracion/alertas";
+import { useAlertas } from "@/lib/maceracion/use-alertas";
+import { DialogoAtencion, textoEmision } from "./Avisos";
 import { SelectorInstrumento } from "@/components/catalogos/Selectores";
 import { Aviso, FormField, NumeroInput, SectionCard, StyledInput, inputBaseClasses } from "@/components/recepcion/WizardUI";
 import { CampoFechaHora, contexto, localDeISO } from "./Comunes";
@@ -29,7 +32,7 @@ function Tarjeta({ etiqueta, valor, sub }: { etiqueta: string; valor: string; su
   );
 }
 
-export function Pantalla5({ m, ejecutar }: { m: Maceracion; ejecutar: Ejecutar }) {
+export function Pantalla5({ m, ejecutar, onIncidencia }: { m: Maceracion; ejecutar: Ejecutar; onIncidencia?: () => void }) {
   const reloj = useReloj();
   const actuando = useActuando();
   const valores = m.parametros.perfil?.valores ?? {};
@@ -80,7 +83,8 @@ export function Pantalla5({ m, ejecutar }: { m: Maceracion; ejecutar: Ejecutar }
         {!terminado && (permitido ? <FormularioControl m={m} ejecutar={ejecutar} reloj={reloj} /> : <p className="text-xs font-bold text-amber-900">{motivoSinRol(ACCIONES.controlMac)} para registrar controles.</p>)}
 
         <Historial controles={controlesOrdenados(m)} inicio={inicio} />
-        <p className="text-xs text-slate-500">Modelo: la alerta se ve con la ficha abierta. El aviso sonoro y con la app cerrada llega en la sub-fase 2c.</p>
+        <AlertasFicha m={m} onIncidencia={onIncidencia} />
+        <p className="text-xs text-slate-500">{NOTA_MODELO_ALERTAS} Se emiten una sola vez según las horas guardadas; si la app estuvo cerrada, el aviso queda marcado como tardío.</p>
       </div>
     </SectionCard>
   );
@@ -235,6 +239,47 @@ function Historial({ controles, inicio }: { controles: ControlTemperatura[]; ini
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+function AlertasFicha({ m, onIncidencia }: { m: Maceracion; onIncidencia?: () => void }) {
+  const todas = useAlertas();
+  const [atendiendo, setAtendiendo] = useState<AlertaMaceracion | null>(null);
+  const lista = alertasDe(m.id, todas);
+  const inicio = m.inicio.primerContacto;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-bold text-marine-light inline-flex items-center gap-2">
+        <BellRing className="w-4 h-4" /> Alertas de esta ficha ({lista.length})
+      </p>
+      {lista.length === 0 ? (
+        <p className="text-sm text-slate-500">Aún no se emitió ninguna alerta.</p>
+      ) : (
+        <ol className="flex flex-col divide-y divide-slate-100 rounded-xl border border-slate-200">
+          {lista.map((a) => (
+            <li key={a.id} className="px-3 py-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+              <span className="font-mono font-bold text-marine">{textoHora(a.previsto, inicio)}</span>
+              <span className="font-bold text-marine">{NOMBRE_ALERTA[a.tipo]}</span>
+              <span className={`text-xs font-black px-2 py-0.5 rounded-full ${a.atendida ? "bg-emerald-100 text-emerald-800" : estaPendiente(a) ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-600"}`}>{textoEstadoAlerta(a)}</span>
+              {estaPendiente(a) && (
+                <button type="button" onClick={() => setAtendiendo(a)} className="ml-auto px-3 py-1.5 rounded-lg bg-marine text-white text-xs font-black">
+                  Atender
+                </button>
+              )}
+              <span className="w-full text-xs text-slate-500">
+                {textoEmision(a)}
+                {a.vista ? ` · vista por ${a.vista.por.nombre} (${textoHora(localDeISO(a.vista.fecha))})` : ""}
+                {a.atendida
+                  ? ` · atendida por ${a.atendida.responsable} (${textoHora(localDeISO(a.atendida.fecha))})${a.atendida.equipo !== null ? ` · equipo ${a.atendida.equipo ? "Sí" : "No"}, receptor ${a.atendida.receptor ? "Sí" : "No"}, personal ${a.atendida.personal ? "Sí" : "No"}` : ""}${a.atendida.nota ? ` · ${a.atendida.nota}` : ""}`
+                  : ""}
+                {a.cerrada ? ` · ${a.cerrada.motivo}` : ""}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {atendiendo && <DialogoAtencion alerta={atendiendo} onCerrar={() => setAtendiendo(null)} onHecho={(i) => i && onIncidencia?.()} />}
     </div>
   );
 }

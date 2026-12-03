@@ -1,6 +1,7 @@
 "use client";
 
 import { SelectorUsuario } from "@/components/demo/SelectorUsuario";
+import { CentroAvisos } from "@/components/maceracion/Avisos";
 import React from "react";
 import Link from "next/link";
 import {
@@ -106,6 +107,7 @@ export default function InicioPage() {
             <span className="sm:hidden">Reportes</span>
             <span className="hidden sm:inline">Ver reportes</span>
           </Link>
+          <CentroAvisos />
           <SelectorUsuario />
         </div>
       </header>

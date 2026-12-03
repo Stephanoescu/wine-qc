@@ -22,6 +22,7 @@ import { fechaHora } from "@/components/lote/InformeLote";
 import { Aviso, FormField, NumeroInput, SectionCard, SiNo, StyledInput, inputBaseClasses } from "@/components/recepcion/WizardUI";
 import { CampoFechaHora, Caja, Grilla, codigoEquipo, codigoTanque, contenidoActual, contexto, localDeISO } from "./Comunes";
 import { GuiaMaceracion } from "./GuiaPantalla";
+import { CorreccionesPantalla } from "./Correcciones";
 import type { Ejecutar } from "./Pantalla4";
 
 type Set = (fn: (m: Maceracion) => Maceracion) => void;
@@ -41,7 +42,8 @@ export function Pantalla6({ m, set, ejecutar }: { m: Maceracion; set: Set; ejecu
   if (s.registro) {
     const t = evaluarTiempo(inicio, s.fin, valores);
     const incs = getIncidencias().filter((x) => s.incidenciaIds.includes(x.id));
-    const movs = getMovimientos().filter((x) => s.movimientoIds.includes(x.id));
+    // Incluye los anulados por una corrección (historial; nunca se borran).
+    const movs = getMovimientos().filter((x) => s.movimientoIds.includes(x.id) || x.id.startsWith(`mac-${m.id}-`));
     const d = s.decision;
     return (
       <SectionCard title="Separación y fin físico" subtitle="Registrar la separación completa y calcular el tiempo real." icon={Split}>
@@ -105,6 +107,7 @@ export function Pantalla6({ m, set, ejecutar }: { m: Maceracion; set: Set; ejecu
           )}
           {incs.length > 0 && <Aviso tono="alerta" titulo={`Incidencias del fin físico: ${incs.map((x) => `${x.codigo} · ${x.hallazgo.tipo}`).join("; ")}`}>La evaluación de Calidad (pantalla 07) es obligatoria.</Aviso>}
           <p className="text-sm font-medium text-slate-500">{NOTA_PANTALLA_6}</p>
+          <CorreccionesPantalla m={m} pantalla={6} ejecutar={ejecutar} />
         </div>
       </SectionCard>
     );

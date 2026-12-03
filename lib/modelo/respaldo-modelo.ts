@@ -6,6 +6,7 @@
 import { getDosificaciones, reemplazarDosificaciones } from "@/lib/dosificacion/almacen";
 import type { FichaDosificacion } from "@/lib/dosificacion/tipos";
 import { getMaceraciones, reemplazarMaceraciones } from "@/lib/maceracion/almacen";
+import { getAlertas, reemplazarAlertas, type AlertaMaceracion } from "@/lib/maceracion/alertas";
 import { getTrasiegos, reemplazarTrasiegos } from "@/lib/trasiego/almacen";
 import type { FichaTrasiego } from "@/lib/trasiego/tipos";
 import type { Maceracion } from "@/lib/maceracion/tipos";
@@ -31,6 +32,7 @@ export interface DatosModelo {
   maceraciones: Maceracion[];
   dosificaciones: FichaDosificacion[];
   trasiegos: FichaTrasiego[];
+  alertas: AlertaMaceracion[];
 }
 
 export type ClaveModelo = keyof DatosModelo;
@@ -48,6 +50,7 @@ export const NOMBRE_DATO_MODELO: Record<ClaveModelo, string> = {
   maceraciones: "Fichas de maceración",
   dosificaciones: "Operaciones de dosificación",
   trasiegos: "Fichas de trasiego",
+  alertas: "Alertas de maceración",
 };
 
 export const CLAVES_MODELO = Object.keys(NOMBRE_DATO_MODELO) as ClaveModelo[];
@@ -66,6 +69,7 @@ export function datosModelo(): DatosModelo {
     maceraciones: getMaceraciones(),
     dosificaciones: getDosificaciones(),
     trasiegos: getTrasiegos(),
+    alertas: getAlertas(),
   };
 }
 
@@ -92,6 +96,7 @@ const MARCA: Record<ClaveModelo, (x: never) => string> = {
   maceraciones: (x: Maceracion) => x.updatedAt ?? "",
   dosificaciones: (x: FichaDosificacion) => x.updatedAt ?? "",
   trasiegos: (x: FichaTrasiego) => x.updatedAt ?? "",
+  alertas: (x: AlertaMaceracion) => [x.emitida.fecha, x.vista?.fecha, x.atendida?.fecha, x.cerrada?.fecha].filter(Boolean).sort().pop() ?? "",
 } as Record<ClaveModelo, (x: never) => string>;
 
 export interface PlanDato<T> {
@@ -144,6 +149,7 @@ export function aplicarModelo(plan: PlanModelo): Resultado {
   if (cambia("maceraciones")) escritos.push(reemplazarMaceraciones(plan.maceraciones.resultado));
   if (cambia("dosificaciones")) escritos.push(reemplazarDosificaciones(plan.dosificaciones.resultado));
   if (cambia("trasiegos")) escritos.push(reemplazarTrasiegos(plan.trasiegos.resultado));
+  if (cambia("alertas")) escritos.push(reemplazarAlertas(plan.alertas.resultado));
   return escritos.find((r) => !r.ok) ?? { ok: true };
 }
 

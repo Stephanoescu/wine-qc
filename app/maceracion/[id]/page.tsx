@@ -6,8 +6,9 @@ import { getMaceracion } from "@/lib/maceracion/almacen";
 import { useEsCliente } from "@/lib/use-es-cliente";
 import { AsistenteMaceracion } from "@/components/maceracion/AsistenteMaceracion";
 
-export default function FichaMaceracionPage({ params }: { params: Promise<{ id: string }> }) {
+export default function FichaMaceracionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pantalla?: string }> }) {
   const { id } = use(params);
+  const { pantalla } = use(searchParams);
   const esCliente = useEsCliente();
   if (!esCliente) {
     return (
@@ -16,11 +17,15 @@ export default function FichaMaceracionPage({ params }: { params: Promise<{ id: 
       </div>
     );
   }
-  return <Ficha key={id} id={decodeURIComponent(id)} />;
+  return <Ficha key={`${id}-${pantalla ?? ""}`} id={decodeURIComponent(id)} pantalla={Number(pantalla) || null} />;
 }
 
-function Ficha({ id }: { id: string }) {
-  const [m] = useState(() => getMaceracion(id));
+function Ficha({ id, pantalla }: { id: string; pantalla: number | null }) {
+  // ?pantalla=5 (enlace de una alerta): solo si el contacto ya está registrado.
+  const [m] = useState(() => {
+    const x = getMaceracion(id);
+    return x && pantalla === 5 && x.inicio.registro ? { ...x, pantalla: 5 } : x;
+  });
   if (!m) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-4 px-4 text-center">

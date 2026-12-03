@@ -9,7 +9,18 @@ import { fechaHora } from "@/components/lote/InformeLote";
 import { FormField, StyledInput, inputBaseClasses } from "@/components/recepcion/WizardUI";
 
 /** «Registrar relevo»: saliente (usuario activo), entrante, pendientes. No reinicia relojes. */
-export function PanelRelevos({ modulo, operacionId, ultimoControl = "" }: { modulo: Incidencia["modulo"]; operacionId: string; ultimoControl?: string }) {
+export function PanelRelevos({
+  modulo,
+  operacionId,
+  ultimoControl = "",
+  sugerirPendientes,
+}: {
+  modulo: Incidencia["modulo"];
+  operacionId: string;
+  ultimoControl?: string;
+  /** Texto propuesto para «Pendientes» (alertas sin atender, incidencias abiertas), al abrir el formulario. */
+  sugerirPendientes?: () => string;
+}) {
   const actuando = useActuando();
   const [lista, setLista] = useState<Relevo[]>(() => relevosDe(modulo, operacionId));
   const [nuevo, setNuevo] = useState(false);
@@ -54,7 +65,13 @@ export function PanelRelevos({ modulo, operacionId, ultimoControl = "" }: { modu
 
   return (
     <div className="flex flex-col gap-3">
-      <button type="button" onClick={() => setNuevo((x) => !x)} className="self-start inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine hover:bg-slate-50">
+      <button type="button" onClick={() => {
+          if (!nuevo) {
+            setControl((c) => c || ultimoControl);
+            setPendientes((t) => t || sugerirPendientes?.() || "");
+          }
+          setNuevo((x) => !x);
+        }} className="self-start inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine hover:bg-slate-50">
         <Repeat className="w-4 h-4" /> Registrar relevo
       </button>
       {nuevo && (

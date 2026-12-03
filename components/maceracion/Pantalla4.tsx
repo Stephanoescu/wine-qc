@@ -16,9 +16,10 @@ import { useReloj } from "@/lib/use-reloj";
 import { Aviso, FormField, NumeroInput, SectionCard, SiNo, StyledInput, inputBaseClasses } from "@/components/recepcion/WizardUI";
 import { CampoFechaHora, Caja, Grilla, contexto, entregaTrituracion, localDeISO } from "./Comunes";
 import { GuiaMaceracion } from "./GuiaPantalla";
+import { CorreccionesPantalla } from "./Correcciones";
 
 type Set = (fn: (m: Maceracion) => Maceracion) => void;
-export type Ejecutar = (accion: (m: Maceracion) => ResultadoAccion) => string | null;
+export type Ejecutar = (accion: (m: Maceracion) => ResultadoAccion & { anular?: string[] }) => string | null;
 
 const L = (t: string) => {
   const n = litros(t);
@@ -103,6 +104,7 @@ export function Pantalla4({ m, set, ejecutar }: { m: Maceracion; set: Set; ejecu
             </Caja>
           </Grilla>
           <p className="text-sm font-medium text-slate-500">{NOTA_PANTALLA_4}</p>
+          <CorreccionesPantalla m={m} pantalla={4} ejecutar={ejecutar} />
         </div>
       </SectionCard>
     );

@@ -73,6 +73,10 @@ export const ACCIONES = {
   controlMac: OPERARIO_PRODUCCION,
   registrarFinMac: OPERARIO_PRODUCCION,
   evaluarMac: ["Calidad"],
+  atenderAlertaMac: ["Operario/a", "Producción/Planta", "Enología", "Calidad"],
+  metanolMac: ["Laboratorio", "Calidad"],
+  especificacionMetanol: ["Calidad"],
+  enmendarMac: CALIDAD_ENOLOGIA,
   // Dosificación (Fase 3)
   identificarDos: OPERARIO_PRODUCCION,
   analisisDos: ["Laboratorio"],

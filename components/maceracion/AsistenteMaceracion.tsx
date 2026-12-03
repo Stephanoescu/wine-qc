@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertOctagon, Ban } from "lucide-react";
+import { AlertOctagon, Ban, FileText } from "lucide-react";
+import Link from "next/link";
 import { getElemento } from "@/lib/catalogos/almacen";
 import { guardarMaceracion } from "@/lib/maceracion/almacen";
 import { controlesOrdenados, estadoDerivado, inicioPropuesto, pantallaMaxima, type ResultadoAccion } from "@/lib/maceracion/flujo";
@@ -10,7 +11,11 @@ import { faltantesPantalla1, faltantesPantalla2 } from "@/lib/maceracion/reglas"
 import { MOMENTOS_MACERACION, PANTALLAS_MACERACION, TIPOS_INCIDENCIA_MACERACION, TITULO_MACERACION } from "@/lib/maceracion/textos";
 import { textoFechaHora } from "@/lib/maceracion/tiempo";
 import { NOMBRE_ESTADO_MACERACION, type Maceracion } from "@/lib/maceracion/tipos";
-import { guardarMovimientos } from "@/lib/movimientos/almacen";
+import { anularMovimiento, guardarMovimientos } from "@/lib/movimientos/almacen";
+import { getAlertas, textoPendientesRelevo, alertasDe } from "@/lib/maceracion/alertas";
+import { sincronizarYAvisar } from "@/lib/maceracion/use-alertas";
+import { getIncidencias as leerIncidencias } from "@/lib/operacion/incidencias";
+import { usuarioRegistro } from "@/lib/demo/usuarios";
 import { guardarIncidencia } from "@/lib/operacion/incidencias";
 import { getPerfiles, perfilesAplicables, usarPerfil } from "@/lib/operacion/perfiles";
 import { fechaLocalHoy } from "@/lib/recepcion/borrador";
@@ -81,13 +86,14 @@ export function AsistenteMaceracion({ inicial }: { inicial: Maceracion }) {
     setError(null);
     setM(r.maceracion!);
     setGuardadoEn(r.maceracion!.updatedAt);
+    sincronizarYAvisar();
     if (nueva) router.replace(`/maceracion/${encodeURIComponent(r.maceracion!.id)}`);
     return true;
   }
 
   /** Acciones de las pantallas 04 a 06: guarda la ficha y, después, sus incidencias y movimientos. */
-  function ejecutar(accion: (x: Maceracion) => ResultadoAccion): string | null {
-    let r: ResultadoAccion;
+  function ejecutar(accion: (x: Maceracion) => ResultadoAccion & { anular?: string[] }): string | null {
+    let r: ResultadoAccion & { anular?: string[] };
     try {
       r = accion(m);
     } catch (e) {
@@ -101,6 +107,11 @@ export function AsistenteMaceracion({ inicial }: { inicial: Maceracion }) {
     if (r.movimientos.length) {
       const g = guardarMovimientos(r.movimientos);
       if (!g.ok) return g.error;
+    }
+    // Corrección: el movimiento anterior se anula (nunca se borra).
+    for (const id of r.anular ?? []) {
+      const g = anularMovimiento(id, `Corregido en ${r.maceracion.codigo}: ${r.maceracion.enmiendas?.at(-1)?.motivo ?? "corrección"}`, usuarioRegistro(), new Date().toISOString());
+      if (!g.ok && !/ya está anulado/.test(g.error)) return g.error;
     }
     if (r.incidencias.length) setVersionIncidencias((v) => v + 1);
     return null;
@@ -170,7 +181,7 @@ export function AsistenteMaceracion({ inicial }: { inicial: Maceracion }) {
           </fieldset>
           {p === 3 && <Pantalla3 m={m} set={set} />}
           {!cerrada && p === 4 && <Pantalla4 m={m} set={set} ejecutar={ejecutar} />}
-          {!cerrada && p === 5 && <Pantalla5 m={m} ejecutar={ejecutar} />}
+          {!cerrada && p === 5 && <Pantalla5 m={m} ejecutar={ejecutar} onIncidencia={() => setVersionIncidencias((v) => v + 1)} />}
           {!cerrada && p === 6 && <Pantalla6 m={m} set={set} ejecutar={ejecutar} />}
           {!cerrada && p === 7 && <Pantalla7 m={m} guardarFicha={guardar} />}
           {bloqueada && !cerrada && p < 3 && <p className="text-xs font-medium text-slate-500">Con la preparación validada o el contacto registrado, las pantallas 01 y 02 quedan de solo lectura.</p>}
@@ -188,9 +199,19 @@ export function AsistenteMaceracion({ inicial }: { inicial: Maceracion }) {
                 tipos={TIPOS_INCIDENCIA_MACERACION}
                 momentoActual={MOMENTOS_MACERACION[p - 1]}
               />
-              <PanelRelevos modulo="maceracion" operacionId={m.id} ultimoControl={ultimo ? `${textoFechaHora(ultimo.real)} · ${ultimo.temperaturaC} °C` : ""} />
+              <PanelRelevos
+                modulo="maceracion"
+                operacionId={m.id}
+                sugerirPendientes={() => textoPendientesRelevo(alertasDe(m.id, getAlertas()), leerIncidencias().filter((i) => i.modulo === "maceracion" && i.operacionId === m.id))}
+                ultimoControl={ultimo ? `${textoFechaHora(ultimo.real)} · ${ultimo.temperaturaC} °C` : ""} />
             </div>
           </SectionCard>
+        )}
+
+        {m.codigo && (
+          <Link href={`/maceracion/${encodeURIComponent(m.id)}/informe`} className="self-start inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine hover:bg-slate-50">
+            <FileText className="w-4 h-4" /> Ver informe (A–H), imprimir y CSV
+          </Link>
         )}
 
         {m.codigo && !cerrada && !m.identificacion.contactoPrevio && !m.inicio.registro && (m.estado === "borrador" || m.estado === "preparacion_validada") && (

@@ -42,7 +42,7 @@ export interface ResultadoAccion {
   movimientos: Movimiento[];
 }
 
-function hallazgo(momento: number, tipo: string, hecho: string, accion: string, original = ""): Hallazgo {
+export function hallazgo(momento: number, tipo: string, hecho: string, accion: string, original = ""): Hallazgo {
   return {
     momento: MOMENTOS_MACERACION[momento - 1],
     tipo,
@@ -58,7 +58,7 @@ function hallazgo(momento: number, tipo: string, hecho: string, accion: string, 
 }
 
 /** Crea varias incidencias con códigos correlativos. */
-function crearVarias(m: Maceracion, hs: { h: Hallazgo; fecha: FechaHora }[], ctx: ContextoAccion): Incidencia[] {
+export function crearVarias(m: Maceracion, hs: { h: Hallazgo; fecha: FechaHora }[], ctx: ContextoAccion): Incidencia[] {
   const todas = [...ctx.incidencias];
   const nuevas: Incidencia[] = [];
   for (const { h, fecha } of hs) {
@@ -354,6 +354,56 @@ export function faltantesFin(m: Maceracion, ahoraLocal: FechaHora, contenidoTanq
   return f;
 }
 
+/**
+ * Movimientos del fin físico: salida del líquido del tanque, entrada al
+ * receptor y, si queda resto, salida de sólidos. `sufijo` distingue los
+ * que reemplazan a otros tras una corrección.
+ */
+export function movimientosFin(m: Maceracion, liq: number, sol: number, contenidoL: number, ctx: ContextoAccion & Omit<ContextoFin, "contenidoTanqueL">, sufijo = ""): Movimiento[] {
+  const s = m.separacion;
+  const lotes = [{ loteId: m.identificacion.loteId, codigoLote: m.identificacion.codigoLote }];
+  const base = {
+    lotes,
+    horaHecho: s.fin.slice(11),
+    usuario: ctx.usuario,
+    fecha: aISO(s.fin) || ctx.ahoraISO,
+    ...(m.demo ? { demo: true } : {}),
+  };
+  const ref = m.codigo ? `${m.codigo} · ` : "";
+  const origen = (referenciaId: string, detalle: string) => ({ modulo: "maceracion" as const, operacionId: m.id, referenciaId, detalle });
+  const movimientos: Movimiento[] = [
+    {
+      ...base,
+      id: `mac-${m.id}-liquido-salida${sufijo}`,
+      tanqueId: m.identificacion.tanqueId,
+      tipo: "salida",
+      litros: liq,
+      origen: origen("liquido", `${ref}Separación: líquido a ${ctx.codigoReceptor}`),
+      fuenteVolumen: s.fuenteLiquido.trim(),
+    },
+    {
+      ...base,
+      id: `mac-${m.id}-liquido-entrada${sufijo}`,
+      tanqueId: s.receptorId,
+      tipo: "entrada",
+      litros: liq,
+      origen: origen("liquido", `${ref}Separación: líquido desde ${ctx.codigoTanque}`),
+      fuenteVolumen: s.fuenteLiquido.trim(),
+    },
+  ];
+  if (sol > 0)
+    movimientos.push({
+      ...base,
+      id: `mac-${m.id}-solidos${sufijo}`,
+      tanqueId: m.identificacion.tanqueId,
+      tipo: "salida",
+      litros: sol,
+      origen: origen("solidos", `${ref}Salida de sólidos → ${s.destinoSolidos.trim()} (responsable: ${s.responsableSolidos.trim()})`),
+      fuenteVolumen: `Resto del tanque según movimientos (${L(contenidoL)} − ${L(liq)} de líquido)`,
+    });
+  return movimientos;
+}
+
 /** «Registrar fin físico»: guarda el fin real aunque incumpla el tiempo, vacía el tanque y exige evaluación. */
 export function registrarFinFisico(m: Maceracion, ctx: ContextoAccion & ContextoFin): ResultadoAccion {
   if (m.separacion.registro) throw new Error("El fin físico ya está registrado");
@@ -375,46 +425,7 @@ export function registrarFinFisico(m: Maceracion, ctx: ContextoAccion & Contexto
 
   const liq = litros(s.liquidoL)!;
   const sol = solidosRestantes(ctx.contenidoTanqueL, liq) ?? 0;
-  const lotes = [{ loteId: m.identificacion.loteId, codigoLote: m.identificacion.codigoLote }];
-  const base = {
-    lotes,
-    horaHecho: s.fin.slice(11),
-    usuario: ctx.usuario,
-    fecha: aISO(s.fin) || ctx.ahoraISO,
-    ...(m.demo ? { demo: true } : {}),
-  };
-  const ref = m.codigo ? `${m.codigo} · ` : "";
-  const origen = (referenciaId: string, detalle: string) => ({ modulo: "maceracion" as const, operacionId: m.id, referenciaId, detalle });
-  const movimientos: Movimiento[] = [
-    {
-      ...base,
-      id: `mac-${m.id}-liquido-salida`,
-      tanqueId: m.identificacion.tanqueId,
-      tipo: "salida",
-      litros: liq,
-      origen: origen("liquido", `${ref}Separación: líquido a ${ctx.codigoReceptor}`),
-      fuenteVolumen: s.fuenteLiquido.trim(),
-    },
-    {
-      ...base,
-      id: `mac-${m.id}-liquido-entrada`,
-      tanqueId: s.receptorId,
-      tipo: "entrada",
-      litros: liq,
-      origen: origen("liquido", `${ref}Separación: líquido desde ${ctx.codigoTanque}`),
-      fuenteVolumen: s.fuenteLiquido.trim(),
-    },
-  ];
-  if (sol > 0)
-    movimientos.push({
-      ...base,
-      id: `mac-${m.id}-solidos`,
-      tanqueId: m.identificacion.tanqueId,
-      tipo: "salida",
-      litros: sol,
-      origen: origen("solidos", `${ref}Salida de sólidos → ${s.destinoSolidos.trim()} (responsable: ${s.responsableSolidos.trim()})`),
-      fuenteVolumen: `Resto del tanque según movimientos (${L(ctx.contenidoTanqueL)} − ${L(liq)} de líquido)`,
-    });
+  const movimientos = movimientosFin(m, liq, sol, ctx.contenidoTanqueL, ctx);
 
   const x: Maceracion = {
     ...m,

@@ -58,6 +58,7 @@ export function maceracionNueva(registradoPor: FirmaHecho, hoy: string, ahora: s
     vigilancia: { controles: [] },
     separacion: separacionVacia(),
     evaluaciones: [],
+    metanol: [],
     creadoEn: "",
     updatedAt: ahora,
   };

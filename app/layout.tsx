@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { MotorAvisos } from "@/components/maceracion/Avisos";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -19,6 +20,7 @@ export default function RootLayout({
     <html lang="es">
       <body className={`${inter.className} bg-slate-50 text-marine min-h-screen antialiased selection:bg-gold/30 selection:text-marine-dark`}>
         {children}
+        <MotorAvisos />
       </body>
     </html>
   );

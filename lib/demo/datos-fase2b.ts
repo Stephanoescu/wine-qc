@@ -24,7 +24,8 @@ import {
 } from "@/lib/maceracion/flujo";
 import { entregasDelLote, maceracionNueva } from "@/lib/maceracion/reglas";
 import { COMPROBACIONES } from "@/lib/maceracion/textos";
-import { aISO, sumarMinutos, type FechaHora } from "@/lib/maceracion/tiempo";
+import { aISO, aMinutos, horario, sumarMinutos, textoFechaHora, type FechaHora } from "@/lib/maceracion/tiempo";
+import { guardarAlertas, idAlerta, type AlertaMaceracion, type TipoAlerta } from "@/lib/maceracion/alertas";
 import type { Maceracion, RespuestaComprobacion } from "@/lib/maceracion/tipos";
 import { getMovimientos, guardarMovimientos } from "@/lib/movimientos/almacen";
 import { contenidoTanque } from "@/lib/movimientos/contenido";
@@ -117,6 +118,55 @@ function fichaPreparada(g: GuionMaceracion): Maceracion | string {
       validacion: { por: operario, fecha: prep },
     },
   };
+}
+
+/**
+ * Alertas de una maceración DEMO ya terminada (como las habría emitido el
+ * motor): prealerta y objetivo vistos y atendidos por el operario con
+ * disponibilidad «Sí»; la hora máxima, si se superó, vista y cerrada al fin físico.
+ */
+function alertasDemo(m: Maceracion, g: GuionMaceracion): AlertaMaceracion[] {
+  const h = horario(g.inicio, m.parametros.perfil?.valores ?? {});
+  if (!h || !g.separacion) return [];
+  const fin = sumarMinutos(g.inicio, g.separacion.fin);
+  const op = hecho("demo-operario", "Operario/a");
+  const r: AlertaMaceracion[] = [];
+  const tipos: [TipoAlerta, FechaHora][] = [
+    ["prealerta", h.prealerta],
+    ["objetivo", h.objetivo],
+    ["maximo", h.maximo],
+  ];
+  for (const [tipo, previsto] of tipos) {
+    if ((aMinutos(previsto) ?? Infinity) > (aMinutos(fin) ?? 0)) continue;
+    const a: AlertaMaceracion = {
+      id: idAlerta(m.id, tipo, previsto),
+      modulo: "maceracion",
+      operacionId: m.id,
+      codigo: m.codigo,
+      codigoLote: m.identificacion.codigoLote,
+      tanqueId: m.identificacion.tanqueId,
+      tipo,
+      previsto,
+      emitida: { fecha: previsto, tardeMin: 0 },
+      vista: { por: op, fecha: aISO(sumarMinutos(previsto, 1)) },
+      demo: true,
+    };
+    if (tipo === "maximo") r.push({ ...a, cerrada: { motivo: `Fin físico registrado (${textoFechaHora(fin)})`, fecha: aISO(fin) } });
+    else
+      r.push({
+        ...a,
+        atendida: {
+          por: op,
+          fecha: aISO(sumarMinutos(previsto, 3)),
+          responsable: op.nombre,
+          equipo: tipo === "prealerta" ? true : null,
+          receptor: tipo === "prealerta" ? true : null,
+          personal: tipo === "prealerta" ? true : null,
+          nota: tipo === "prealerta" ? `EQ-SEP-01, T-05 y personal confirmados (${MARCA})` : `Se espera la decisión de Enología para separar (${MARCA})`,
+        },
+      });
+  }
+  return r;
 }
 
 /** Arma la ficha siguiendo el flujo y la guarda con sus incidencias y movimientos. */
@@ -233,5 +283,7 @@ export function maceracionDemo(g: GuionMaceracion, hoy: string): Resultado & { c
     if (!x.ok) return x;
   }
   const mv = guardarMovimientos(nuevosMov);
-  return mv.ok ? { ok: true, creada: true } : mv;
+  if (!mv.ok) return mv;
+  const al = guardarAlertas(alertasDemo(r.maceracion!, g));
+  return al.ok ? { ok: true, creada: true } : al;
 }

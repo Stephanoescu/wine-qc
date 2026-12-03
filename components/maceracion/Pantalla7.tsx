@@ -13,6 +13,8 @@ import { CampoFirma, SIN_FIRMA, aFirmaRol, deFirma } from "@/components/lote/Cam
 import { Aviso, FormField, SectionCard, StyledInput, inputBaseClasses } from "@/components/recepcion/WizardUI";
 import { Caja, Grilla, localDeISO } from "./Comunes";
 import { GuiaMaceracion } from "./GuiaPantalla";
+import { SeguimientoMetanol } from "./Metanol";
+import { evaluacionDesactualizada } from "@/lib/maceracion/enmiendas";
 
 const TONO_RESULTADO: Record<ResultadoOperativo, "ok" | "alerta" | "error"> = { conforme: "ok", desviacion_evaluada: "alerta", pendiente: "alerta" };
 
@@ -90,6 +92,11 @@ export function Pantalla7({ m, guardarFicha }: { m: Maceracion; guardarFicha: (x
           </Caja>
         </Grilla>
 
+        {ultima && evaluacionDesactualizada(m) && (
+          <Aviso tono="alerta" titulo="Hay correcciones posteriores a la evaluación vigente">
+            Revise los datos corregidos (pantallas 04 y 06) y registre una nueva evaluación de Calidad.
+          </Aviso>
+        )}
         {ultima && (
           <div className="flex flex-col gap-3">
             <p className="text-sm font-bold text-marine-light">Evaluación vigente</p>
@@ -186,9 +193,9 @@ export function Pantalla7({ m, guardarFicha }: { m: Maceracion; guardarFicha: (x
           </div>
         )}
 
-        <Aviso tono="info" titulo="Seguimiento del metanol: sub-fase 2c">
-          Estado, muestra (vino terminado antes de envasar), resultado en mg/L e informe del laboratorio. Es independiente del cierre operativo y no se calcula desde el tiempo.
-        </Aviso>
+        <div className="border-t border-slate-100 pt-5">
+          <SeguimientoMetanol m={m} guardarFicha={guardarFicha} />
+        </div>
         <p className="text-sm font-medium text-slate-500">{NOTA_PANTALLA_7}</p>
       </div>
     </SectionCard>
