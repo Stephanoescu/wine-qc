@@ -24,9 +24,12 @@ import {
   previsualizarImportacion,
   reemplazarSenales,
   registrarSenal,
+  textoAvisoSenales,
   type DatosSenal,
   type FilaLeida,
   type PuntoSPC,
+  type RevisionSenal,
+  type SenalARevisar,
   type SenalDetectada,
   type SenalSPC,
   type SerieSPC,
@@ -72,6 +75,79 @@ export function DialogoTexto({ titulo, descripcion, etiqueta, confirmar, onConfi
         </button>
         <button type="button" disabled={!texto.trim()} onClick={() => onConfirmar(texto.trim())} className={BOTON_PRINCIPAL}>
           {confirmar}
+        </button>
+      </div>
+    </Marco>
+  );
+}
+
+// ─────────────────────────────────────────
+// Recalcular con motivo (y decisión sobre cada señal incluida)
+// ─────────────────────────────────────────
+type Revision = Pick<RevisionSenal, "clave" | "decision" | "texto">;
+
+export function DialogoRecalcular({ numero, pendientes, onConfirmar, onCancelar }: { numero: number; pendientes: SenalARevisar[]; onConfirmar: (motivo: string, revision: Revision[]) => void; onCancelar: () => void }) {
+  const [motivo, setMotivo] = useState("");
+  const [rev, setRev] = useState<Record<string, { decision: Revision["decision"] | null; texto: string }>>({});
+  const de = (c: string) => rev[c] ?? { decision: null, texto: "" };
+  const poner = (c: string, cambio: Partial<{ decision: Revision["decision"]; texto: string }>) => setRev({ ...rev, [c]: { ...de(c), ...cambio } });
+  const faltan = [
+    ...(motivo.trim() ? [] : ["el motivo del recálculo"]),
+    ...pendientes.filter((s) => !de(s.clave).decision || !de(s.clave).texto.trim()).map((s) => `la decisión sobre ${s.codigo}`),
+  ];
+  return (
+    <Marco titulo={`Recalcular límites (hay versión ${numero})`} onCerrar={onCancelar}>
+      <p className="text-sm text-slate-600">La versión anterior se conserva. Indique por qué se recalcula; no se recalcula para ocultar señales.</p>
+      <FormField label="Motivo del recálculo" required>
+        <textarea aria-label="Motivo del recálculo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} className={inputBaseClasses} autoFocus />
+      </FormField>
+      {pendientes.length > 0 && (
+        <>
+          <Aviso tono="alerta" titulo={textoAvisoSenales(pendientes.length)}>
+            Para cada una: exclúyala con su causa asignable o manténgala con una justificación escrita. La elección queda guardada en la versión.
+          </Aviso>
+          {pendientes.map((s) => {
+            const r = de(s.clave);
+            return (
+              <fieldset key={s.clave} className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3">
+                <legend className="px-1 text-sm font-bold text-marine">
+                  <span className="text-red-700">Señal</span> · {s.codigo}
+                </legend>
+                <p className="text-xs tabular-nums text-slate-600">{s.detalle}</p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`Decisión sobre ${s.codigo}`}>
+                  {(
+                    [
+                      ["excluir", "Excluir (causa asignable)"],
+                      ["mantener", "Mantener (justificación)"],
+                    ] as const
+                  ).map(([k, t]) => (
+                    <button key={k} type="button" role="radio" aria-checked={r.decision === k} onClick={() => poner(s.clave, { decision: k })} className={`px-3 py-2 rounded-lg border text-sm font-bold ${r.decision === k ? "border-marine bg-marine text-white" : "border-slate-300 bg-white text-marine"}`}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                {r.decision && (
+                  <FormField label={r.decision === "excluir" ? `Causa asignable de ${s.codigo}` : `Justificación para mantener ${s.codigo}`} required>
+                    <textarea aria-label={r.decision === "excluir" ? `Causa asignable de ${s.codigo}` : `Justificación para mantener ${s.codigo}`} value={r.texto} onChange={(e) => poner(s.clave, { texto: e.target.value })} rows={2} className={inputBaseClasses} />
+                  </FormField>
+                )}
+              </fieldset>
+            );
+          })}
+        </>
+      )}
+      {faltan.length > 0 && <p className="text-xs font-bold text-amber-900">Falta: {faltan.join(" · ")}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onCancelar} className={BOTON_SECUNDARIO}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          disabled={faltan.length > 0}
+          onClick={() => onConfirmar(motivo.trim(), pendientes.map((s) => ({ clave: s.clave, decision: de(s.clave).decision!, texto: de(s.clave).texto.trim() })))}
+          className={BOTON_PRINCIPAL}
+        >
+          Guardar nueva versión
         </button>
       </div>
     </Marco>
@@ -296,7 +372,7 @@ export function ImportarCSV({ onCancelar, onHecho }: { onCancelar: () => void; o
   return (
     <Marco titulo="Importar históricos (CSV)" onCerrar={onCancelar} ancho="sm:max-w-3xl">
       <p className="text-sm text-slate-600">
-        Columnas mínimas: <strong>Lote</strong>, <strong>Inicio</strong> y <strong>Duración (min)</strong> o <strong>Duración (h)</strong>. Opcionales: Código, Campaña, Producto, Perfil, Versión, Evaluación desactualizada, Metanol (mg/L) y su estado, DEMO. Acepta el CSV que exporta el listado de fichas. Las celdas vacías quedan vacías (no se completan).
+        Columnas mínimas: <strong>Lote</strong>, <strong>Inicio</strong> y <strong>Duración (min)</strong> o <strong>Duración (h)</strong>. Opcionales: Código, Campaña, Producto, Perfil, Versión, Evaluación desactualizada, Metanol (mg/L) y su estado (solo «Validado» entra en la serie; sin estado se importa como «No validado»), DEMO. Acepta el CSV que exporta el listado de fichas. Las celdas vacías quedan vacías (no se completan).
       </p>
       <label className="inline-flex self-start items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine cursor-pointer hover:bg-slate-50">
         Elegir archivo CSV
@@ -339,7 +415,18 @@ export function ImportarCSV({ onCancelar, onHecho }: { onCancelar: () => void; o
                     </td>
                     <td className="px-3 py-1.5 whitespace-nowrap tabular-nums">{f.datos?.inicio.replace("T", " ") ?? "—"}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{f.datos?.duracionMin != null ? formatear(f.datos.duracionMin, 1, 0) : "—"}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{f.datos?.metanolMgL != null ? formatear(f.datos.metanolMgL, 2, 0) : "—"}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
+                      {f.datos?.metanolMgL != null ? (
+                        formatear(f.datos.metanolMgL, 2, 0)
+                      ) : f.datos?.metanolNoValidado ? (
+                        <>
+                          {formatear(f.datos.metanolNoValidado.mgL, 2, 0)}
+                          <span className="block text-[10px] font-bold text-amber-800">No validado</span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -25,6 +25,7 @@ import {
   calcularSeguimiento,
   claveFiltros,
   esPosterior,
+  exclusionesDeVersion,
   excluir,
   filasDeFichas,
   filasDeHistoricos,
@@ -39,6 +40,7 @@ import {
   opcionesFiltros,
   puntosSerie,
   quitarImportacion,
+  senalesARevisar,
   reemplazarExclusiones,
   reemplazarImportaciones,
   reemplazarVersionesSPC,
@@ -47,6 +49,7 @@ import {
   type FilaExportSPC,
   type FiltrosSPC,
   type PuntoSPC,
+  type RevisionSenal,
   type SerieSPC,
 } from "@/lib/maceracion/spc";
 import { textoFechaHora } from "@/lib/maceracion/tiempo";
@@ -55,7 +58,7 @@ import { BotonCSV } from "@/components/operacion/Basicos";
 import { Aviso, FormField, SectionCard, inputBaseClasses } from "@/components/recepcion/WizardUI";
 import { localDeISO } from "@/components/operacion/Datos";
 import { CartaControl, type PuntoCarta } from "./CartaControl";
-import { DialogoSenal, DialogoTexto, ImportarCSV, ListaSenales } from "./Paneles";
+import { DialogoRecalcular, DialogoSenal, DialogoTexto, ImportarCSV, ListaSenales } from "./Paneles";
 
 const nombreCat = (c: "campanias" | "productos", id: string) => getElemento(c, id)?.nombre ?? "";
 
@@ -172,13 +175,24 @@ function Contenido({
     recargar();
   }
 
-  function calcular(motivo: string) {
+  function calcular(motivo: string, revision: Pick<RevisionSenal, "clave" | "decision" | "texto">[] = []) {
     try {
-      const v = calcularSeguimiento(serie, filtros, puntos, d.versiones, motivo, usuarioRegistro(), new Date().toISOString());
+      const por = usuarioRegistro();
+      const ahora = new Date().toISOString();
+      const v = calcularSeguimiento(serie, filtros, puntos, d.versiones, motivo, por, ahora, revision);
+      const ex = exclusionesDeVersion(v, puntos, por, ahora);
+      if (ex.length) {
+        const ge = guardarPorId(getExclusiones(), ex, reemplazarExclusiones);
+        if (!ge.ok) return setError(ge.error);
+      }
       const g = guardarPorId(getVersionesSPC(), [v], reemplazarVersionesSPC);
       if (!g.ok) return setError(g.error);
       setDialogo(null);
-      hecho(`Límites guardados (versión ${v.numero}, n = ${v.limites.n}). Los lotes nuevos se comparan contra ellos.`);
+      const cuenta = (d: RevisionSenal["decision"]) => v.senalesRevisadas?.filter((r) => r.decision === d).length ?? 0;
+      const ex1 = cuenta("excluir");
+      const ma1 = cuenta("mantener");
+      const rev = v.senalesRevisadas?.length ? ` Señales revisadas: ${ex1} ${ex1 === 1 ? "excluida" : "excluidas"} por causa asignable, ${ma1} ${ma1 === 1 ? "mantenida" : "mantenidas"} con justificación.` : "";
+      hecho(`Límites guardados (versión ${v.numero}, n = ${v.limites.n}). Los lotes nuevos se comparan contra ellos.${rev}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo calcular");
       setDialogo(null);
@@ -402,6 +416,11 @@ function Contenido({
                       <td className="px-3 py-2">
                         {v.por.nombre} · {textoFechaHora(localDeISO(v.fecha))}
                         {v.motivo ? ` · ${v.motivo}` : ""}
+                        {v.senalesRevisadas?.map((r) => (
+                          <span key={r.clave} className="block text-[11px]">
+                            <span className="font-bold text-red-700">Señal</span> {r.codigo} ({r.detalle}): {r.decision === "excluir" ? "excluida · causa asignable" : "mantenida · justificación"}: {r.texto}
+                          </span>
+                        ))}
                       </td>
                     </tr>
                   ))}
@@ -443,14 +462,7 @@ function Contenido({
       </Link>
 
       {dialogo?.tipo === "recalcular" && (
-        <DialogoTexto
-          titulo={`Recalcular límites (hay versión ${version?.numero})`}
-          descripcion="La versión anterior se conserva. Indique por qué se recalcula (no para ocultar señales)."
-          etiqueta="Motivo del recálculo"
-          confirmar="Guardar nueva versión"
-          onConfirmar={calcular}
-          onCancelar={() => setDialogo(null)}
-        />
+        <DialogoRecalcular numero={version?.numero ?? 0} pendientes={senalesARevisar(puntos, version)} onConfirmar={calcular} onCancelar={() => setDialogo(null)} />
       )}
       {dialogo?.tipo === "excluir" && (
         <DialogoTexto

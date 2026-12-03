@@ -16,7 +16,7 @@ import { escribirLista, leerLista, tieneId, type Resultado } from "@/lib/almacen
 import { leerCSV, type ColumnaCSV } from "@/lib/operacion/csv";
 import type { FirmaHecho } from "@/lib/operacion/incidencias";
 import { nuevoId } from "@/lib/recepcion/borrador";
-import { parseNumero } from "@/lib/recepcion/validacion";
+import { formatear, parseNumero } from "@/lib/recepcion/validacion";
 import { evaluacionDesactualizada } from "./enmiendas";
 import { ultimoMetanol } from "./metanol";
 import type { Maceracion } from "./tipos";
@@ -94,7 +94,10 @@ export interface HistoricoSPC {
   inicio: string;
   duracionMin: number | null;
   desactualizada: boolean;
+  /** Solo resultados validados entran en la serie. */
   metanolMgL: number | null;
+  /** Valor del CSV sin estado «Validado» (o sin columna de estado): se guarda, pero queda fuera de la serie. */
+  metanolNoValidado?: { mgL: number; motivo: string };
   demo: boolean;
 }
 
@@ -124,7 +127,7 @@ export function filasDeHistoricos(h: HistoricoSPC[], importaciones: ImportacionS
       duracionMin: x.duracionMin,
       motivoDuracion: x.duracionMin === null ? "Sin duración en el histórico (no se inventa)" : x.desactualizada ? "Evaluación desactualizada: correcciones posteriores" : null,
       metanolMgL: x.metanolMgL,
-      motivoMetanol: x.metanolMgL === null ? "Sin metanol validado en el histórico" : null,
+      motivoMetanol: x.metanolMgL !== null ? null : x.metanolNoValidado ? `Metanol no validado (${x.metanolNoValidado.motivo})` : "Sin metanol validado en el histórico",
       demo: x.demo,
     }));
 }
@@ -283,20 +286,85 @@ export interface VersionSPC {
   excluidos: { clave: string; codigo: string; motivo: string }[];
   /** Obligatorio al recalcular (ya había una versión). */
   motivo: string;
+  /** Al recalcular: decisión sobre cada lote que es señal frente a la versión anterior. */
+  senalesRevisadas?: RevisionSenal[];
   por: FirmaHecho;
   fecha: string;
   demo: boolean;
 }
+
+/** Lote que es señal frente a los límites vigentes y entraría en el recálculo. */
+export interface SenalARevisar {
+  clave: string;
+  codigo: string;
+  /** p. ej. «I 455,0 > LSC 396,0 · MR 83,0 > LSC 37,8» */
+  detalle: string;
+}
+
+/** excluir = causa asignable (sale del cálculo); mantener = queda con justificación escrita. */
+export interface RevisionSenal extends SenalARevisar {
+  decision: "excluir" | "mantener";
+  texto: string;
+}
+
+export const textoAvisoSenales = (n: number) => (n === 1 ? "Esta versión incluye 1 señal; ensancha los límites" : `Esta versión incluye ${n} señales; ensanchan los límites`);
+
+/** Lotes incluidos que son señal frente a la versión vigente (uno por lote, con sus cartas). */
+export function senalesARevisar(puntos: PuntoSPC[], vigente: VersionSPC | null): SenalARevisar[] {
+  if (!vigente) return [];
+  const l = vigente.limites;
+  const r = new Map<string, SenalARevisar>();
+  for (const s of senales(puntos, l)) {
+    const lim = s.carta === "I" ? (s.limite === "LSC" ? l.I.lsc : l.I.lic) : l.MR.lsc;
+    const t = `${s.carta} ${formatear(s.valor, 1, 1)} ${s.limite === "LSC" ? ">" : "<"} ${s.limite} ${formatear(lim, 1, 1)}`;
+    const a = r.get(s.clave);
+    r.set(s.clave, a ? { ...a, detalle: `${a.detalle} · ${t}` } : { clave: s.clave, codigo: s.codigo, detalle: t });
+  }
+  return [...r.values()];
+}
+
+/** Marca puntos como excluidos y recalcula el MR (no atraviesa los excluidos). */
+function conExclusiones(puntos: PuntoSPC[], motivos: Map<string, string>): PuntoSPC[] {
+  const r: PuntoSPC[] = [];
+  for (const p of puntos) {
+    const fuera = p.incluido && motivos.has(p.fila.clave);
+    const incluido = p.incluido && !fuera;
+    const prev = r[r.length - 1];
+    const mr = incluido && prev && prev.incluido && prev.x !== null ? Math.abs(p.x! - prev.x) : null;
+    r.push({ ...p, incluido, motivo: fuera ? `Excluido por Calidad: ${motivos.get(p.fila.clave)}` : p.motivo, mr });
+  }
+  return r;
+}
+
+const motivoCausaAsignable = (texto: string) => `Causa asignable: ${texto.trim()}`;
 
 export function versionVigente(versiones: VersionSPC[], clave: string): VersionSPC | null {
   return versiones.filter((v) => v.clave === clave).sort((a, b) => a.numero - b.numero).pop() ?? null;
 }
 
 /** «Calcular seguimiento»: guarda una versión nueva (las anteriores se conservan). */
-export function calcularSeguimiento(serie: SerieSPC, filtros: FiltrosSPC, puntos: PuntoSPC[], versiones: VersionSPC[], motivo: string, por: FirmaHecho, ahoraISO: string): VersionSPC {
+export function calcularSeguimiento(
+  serie: SerieSPC,
+  filtros: FiltrosSPC,
+  puntosActuales: PuntoSPC[],
+  versiones: VersionSPC[],
+  motivo: string,
+  por: FirmaHecho,
+  ahoraISO: string,
+  revision: Pick<RevisionSenal, "clave" | "decision" | "texto">[] = [],
+): VersionSPC {
   const clave = claveFiltros(serie, filtros);
   const vigente = versionVigente(versiones, clave);
   if (vigente && !motivo.trim()) throw new Error("Para recalcular límites ya guardados, indique el motivo");
+  // No recalcular para ocultar señales: cada lote que es señal se excluye con causa asignable o se mantiene con justificación.
+  const pendientes = senalesARevisar(puntosActuales, vigente);
+  const revisadas: RevisionSenal[] = [];
+  for (const s of pendientes) {
+    const r = revision.find((x) => x.clave === s.clave);
+    if (!r || !r.texto.trim()) throw new Error(`${textoAvisoSenales(pendientes.length)}: decida ${s.codigo} (excluir con causa asignable o mantener con justificación)`);
+    revisadas.push({ ...s, decision: r.decision, texto: r.texto.trim() });
+  }
+  const puntos = conExclusiones(puntosActuales, new Map(revisadas.filter((r) => r.decision === "excluir").map((r) => [r.clave, motivoCausaAsignable(r.texto)])));
   const c = calcularLimites(puntos);
   if (!c.limites) throw new Error(c.motivo ?? "Sin límites concluyentes");
   return {
@@ -309,10 +377,20 @@ export function calcularSeguimiento(serie: SerieSPC, filtros: FiltrosSPC, puntos
     incluidos: puntos.filter((p) => p.incluido).map((p) => ({ clave: p.fila.clave, codigo: p.fila.codigo, x: p.x! })),
     excluidos: puntos.filter((p) => !p.incluido).map((p) => ({ clave: p.fila.clave, codigo: p.fila.codigo, motivo: p.motivo ?? "" })),
     motivo: motivo.trim(),
+    ...(revisadas.length ? { senalesRevisadas: revisadas } : {}),
     por,
     fecha: ahoraISO,
     demo: puntos.some((p) => p.incluido && p.fila.demo),
   };
+}
+
+/** Exclusiones a guardar junto con la versión (señales excluidas por causa asignable). */
+export function exclusionesDeVersion(v: VersionSPC, puntos: PuntoSPC[], por: FirmaHecho, ahoraISO: string): ExclusionSPC[] {
+  return (v.senalesRevisadas ?? [])
+    .filter((r) => r.decision === "excluir")
+    .map((r) => puntos.find((p) => p.fila.clave === r.clave && p.incluido))
+    .filter((p): p is PuntoSPC => !!p)
+    .map((p) => excluir(p, v.serie, motivoCausaAsignable(v.senalesRevisadas!.find((r) => r.clave === p.fila.clave)!.texto), por, ahoraISO));
 }
 
 /** Puntos posteriores a una versión: los que no estaban en su base de cálculo. */
@@ -452,6 +530,8 @@ const ENCABEZADOS: Record<string, string[]> = {
   estado: ["estado"],
 };
 
+export const AVISO_METANOL_SIN_ESTADO = "Sin columna «Metanol (estado)»: los valores de metanol se importan como «No validado» y quedan fuera de la serie de metanol.";
+
 /** Estados del CSV de fichas que no son lotes de la serie (sin fin físico). */
 const ESTADOS_SIN_FIN = ["borrador", "preparacion validada", "en contacto", "en separacion", "cancelada"];
 
@@ -480,7 +560,7 @@ export interface VistaPreviaImportacion {
   error: string | null;
   filas: FilaLeida[];
   resumen: { leidas: number; validas: number; sinDuracion: number; duplicadas: number; omitidas: number; errores: number };
-  /** Aviso: la columna de estado del metanol no vino (los valores se toman como validados). */
+  /** Avisos de lectura (p. ej. metanol sin columna de estado: se importa como «No validado»). */
   avisos: string[];
 }
 
@@ -501,7 +581,7 @@ export function previsualizarImportacion(texto: string, existentes: { codigos: S
   const faltan = [col.lote === undefined && "Lote", col.inicio === undefined && "Inicio", col.duracionMin === undefined && col.duracionH === undefined && "Duración (min) o Duración (h)"].filter(Boolean);
   if (faltan.length) return vacia(`Faltan columnas: ${faltan.join(", ")}`);
   const avisos: string[] = [];
-  if (col.metanol !== undefined && col.metanolEstado === undefined) avisos.push("Sin columna «Metanol (estado)»: los valores de metanol se toman como resultados validados del laboratorio.");
+  if (col.metanol !== undefined && col.metanolEstado === undefined) avisos.push(AVISO_METANOL_SIN_ESTADO);
   if (col.duracionMin === undefined) avisos.push("Duración en horas: se convierte a minutos (× 60).");
 
   const vistos = { codigos: new Set(existentes.codigos), loteInicio: new Set(existentes.loteInicio) };
@@ -528,12 +608,15 @@ export function previsualizarImportacion(texto: string, existentes: { codigos: S
       duracionMin = tMin ? n : Math.round(n * 60 * 100) / 100;
       if (!(duracionMin > 0) || duracionMin > 7 * 24 * 60) return error(`Duración fuera de rango: ${tMin || tH}`);
     }
+    // Metanol: solo «Validado» entra en la serie; sin columna de estado (u otro estado) se guarda como «No validado».
     let metanolMgL: number | null = null;
+    let metanolNoValidado: { mgL: number; motivo: string } | null = null;
     const tMet = v("metanol");
-    const est = sinTilde(v("metanolEstado"));
-    if (tMet && (col.metanolEstado === undefined || est === "validado")) {
-      metanolMgL = parseNumero(tMet);
-      if (metanolMgL === null || metanolMgL < 0) return error(`Metanol no válido: «${tMet}»`);
+    if (tMet) {
+      const mg = parseNumero(tMet);
+      if (mg === null || mg < 0) return error(`Metanol no válido: «${tMet}»`);
+      if (col.metanolEstado !== undefined && sinTilde(v("metanolEstado")) === "validado") metanolMgL = mg;
+      else metanolNoValidado = { mgL: mg, motivo: col.metanolEstado === undefined ? "sin columna de estado en el CSV" : `estado «${v("metanolEstado") || "vacío"}»` };
     }
     const codigo = v("codigo");
     const perfilBase = v("perfil");
@@ -549,6 +632,7 @@ export function previsualizarImportacion(texto: string, existentes: { codigos: S
       duracionMin,
       desactualizada: !!v("desactualizada"),
       metanolMgL,
+      ...(metanolNoValidado ? { metanolNoValidado } : {}),
       demo: !!v("demo"),
     };
     const kLI = `${lote.toUpperCase()}|${inicio}`;

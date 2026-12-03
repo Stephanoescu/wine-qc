@@ -181,6 +181,9 @@ Los bocetos son **referencia visual**. Sus valores son ficticios y **nunca** se 
   - «Exportar datos» (CSV de la serie) e «Importar CSV» de históricos con vista previa (válidas, sin duración, duplicadas, omitidas y con error). El CSV del listado de fichas suma las columnas Campaña y Producto;
   - consultan todos; importar, excluir, calcular y registrar señales es solo de Calidad. El respaldo incluye las importaciones, los históricos, las versiones, las señales y las exclusiones;
   - DEMO: 10 históricos ficticios (HIST-01…10, «DEMO — valores ficticios», HIST-06 sin duración) importados al cargar la demostración.
+  - ajustes tras la revisión:
+    - **(A)** al recalcular, si la versión incluiría lotes que son señal frente a la versión vigente, se avisa «Esta versión incluye N señales; ensanchan los límites». Para cada lote hay que elegir entre excluirlo con causa asignable (queda como exclusión registrada) o mantenerlo con una justificación escrita, y la elección se guarda en la versión. El primer cálculo no lo pide, porque aún no hay límites fijos;
+    - **(B)** un metanol del CSV sin columna de estado, o con un estado distinto de «Validado», se importa como «No validado»: conserva el valor, queda fuera de la serie de metanol y muestra un aviso.
 
 **Prioridad acordada para la tesis:** antes de la 2c se adelantan las pantallas clave de Dosificación y de Trasiego, con datos DEMO terminados y capturas a 1200 px (ver Fases 3 y 4).
 
