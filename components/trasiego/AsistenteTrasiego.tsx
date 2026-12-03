@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertOctagon } from "lucide-react";
+import { AlertOctagon, FileText } from "lucide-react";
 import { textoFechaHora, textoHora, textoMinutos } from "@/lib/maceracion/tiempo";
 import { guardarMovimientos } from "@/lib/movimientos/almacen";
 import type { Movimiento } from "@/lib/movimientos/tipos";
@@ -200,6 +201,12 @@ export function AsistenteTrasiego({ inicial }: { inicial: FichaTrasiego }) {
               <PanelRelevos modulo="trasiego" operacionId={f.id} />
             </div>
           </SectionCard>
+        )}
+
+        {f.codigo && (
+          <Link href={`/trasiego/${encodeURIComponent(f.id)}/informe`} className="self-start inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-marine hover:bg-slate-50">
+            <FileText className="w-4 h-4" /> Ver informe (A–G), imprimir y CSV
+          </Link>
         )}
       </main>
     </div>

@@ -307,7 +307,9 @@ Implementa todo lo que piden ambos.
   - 04: la manguera y la bomba de la 03 (solo lectura), tipo de entrada, instrucción de bomba y 13 preguntas Sí/No; un Sí después de un No exige la corrección. «Validar preparación» (Operario/a o Producción/Planta) deja 01–04 de solo lectura.
   - Las fichas guardadas antes se normalizan sin inventar respuestas.
   - DEMO: TRA-0001 con 03/04 completas (todo Sí); TRA-0002 detenida en la 03 (MAN-01 con LIM-020 vencida para probar el hallazgo).
-- **4c (pendiente):** informe de Trasiego.
+- **4c (hecho):** informe imprimible de la ficha en `/trasiego/[id]/informe`, con los bloques A–G del Anexo A (A: 01–02 · B: 03–04 · C: 05 · D: incidencias y reanudación · E: 06 · F: evaluación de Calidad · G: acidez volátil) más los relevos.
+  - CSV de preparación, controles, acidez volátil e incidencias; el listado exporta las fichas.
+  - Los datos faltantes quedan vacíos (no cero); los registros originales (No, hallazgos, controles omitidos) se exportan junto a su corrección.
 
 ### Pruebas
 Las de la guía, por ejemplo:

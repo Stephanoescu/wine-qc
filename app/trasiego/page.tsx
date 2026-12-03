@@ -4,11 +4,14 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import { getElemento } from "@/lib/catalogos/almacen";
 import { textoFechaHora } from "@/lib/maceracion/tiempo";
+import { getIncidencias } from "@/lib/operacion/incidencias";
 import { getTrasiegos } from "@/lib/trasiego/almacen";
+import { COLUMNAS_FICHAS_TRA, filasFichasTra } from "@/lib/trasiego/exportar";
 import { TITULO_TRASIEGO } from "@/lib/trasiego/textos";
 import { NOMBRE_ESTADO_TRASIEGO, type EstadoTrasiego, type FichaTrasiego } from "@/lib/trasiego/tipos";
 import { useEsCliente } from "@/lib/use-es-cliente";
 import { EncabezadoPagina } from "@/components/comun/EncabezadoPagina";
+import { BotonCSV } from "@/components/operacion/Basicos";
 import { ListadoOperaciones } from "@/components/operacion/ListadoOperaciones";
 import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
 import { localDeISO } from "@/components/operacion/Datos";
@@ -33,7 +36,9 @@ export default function TrasiegoPage() {
 
 function Listado() {
   const router = useRouter();
-  const filas = getTrasiegos().map((f) => ({
+  const fichas = getTrasiegos();
+  const csv = filasFichasTra(fichas, getIncidencias(), (id) => getElemento("tanques", id)?.codigo ?? "");
+  const filas = fichas.map((f) => ({
     id: f.id,
     codigo: f.codigo,
     lotes: [f.identificacion.codigoLote],
@@ -43,16 +48,22 @@ function Listado() {
     f,
   }));
   return (
-    <ListadoOperaciones
-      operaciones={filas}
-      estados={ESTADOS}
-      nombreEstado={(e) => NOMBRE_ESTADO_TRASIEGO[e as EstadoTrasiego]}
-      hrefDe={(o) => `/trasiego/${encodeURIComponent(o.id)}`}
-      onNuevo={() => router.push("/trasiego/nuevo")}
-      etiquetaNuevo="Nuevo trasiego"
-      vacio="Aún no hay trasiegos."
-      detalle={(o) => <Detalle f={o.f} />}
-    />
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <BotonCSV nombre="trasiegos" columnas={COLUMNAS_FICHAS_TRA} filas={csv} etiqueta="Exportar fichas (CSV)" />
+        <span className="text-xs font-medium text-slate-500">Datos faltantes quedan vacíos (no cero).</span>
+      </div>
+      <ListadoOperaciones
+        operaciones={filas}
+        estados={ESTADOS}
+        nombreEstado={(e) => NOMBRE_ESTADO_TRASIEGO[e as EstadoTrasiego]}
+        hrefDe={(o) => `/trasiego/${encodeURIComponent(o.id)}`}
+        onNuevo={() => router.push("/trasiego/nuevo")}
+        etiquetaNuevo="Nuevo trasiego"
+        vacio="Aún no hay trasiegos."
+        detalle={(o) => <Detalle f={o.f} />}
+      />
+    </div>
   );
 }
 
