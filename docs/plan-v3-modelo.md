@@ -173,7 +173,14 @@ Los bocetos son **referencia visual**. Sus valores son ficticios y **nunca** se 
   - informe A–H imprimible (`/maceracion/[id]/informe`) con CSV de controles, alertas e incidencias, y CSV del listado de fichas (base del SPC);
   - enmiendas en las pantallas 04 y 06 (incluye la fuente de la hora): corrige y firma Calidad o Enología; recalcula duración, evaluación e incidencia, anula y recrea los movimientos y marca la evaluación como desactualizada;
   - DEMO: A y B con prealerta y objetivo atendidos; B con la hora máxima vista y cerrada al fin físico; metanol pendiente.
-- **2d:** la vista SPC.
+- **2d (implementada, pendiente de revisión):** vista SPC en `/maceracion/spc` (enlazada desde el listado), según la Figura 9:
+  - filtros de campaña, producto y perfil y versión (inicial: el perfil y la versión más recientes; «Todos» con aviso si se mezclan versiones), selector de serie y «Lotes válidos: n de N»;
+  - cartas I y MR en SVG: duración real (min, con horas de referencia) y metanol (solo resultados validados; «Sin datos» si no hay). Se excluyen las fichas sin fin físico, con duración no acreditada o con «Evaluación desactualizada», además de las que Calidad excluya con motivo. El MR solo se calcula entre lotes válidos consecutivos, y un faltante corta la línea;
+  - límites calculados de los datos (I: media ± 2,66 · MR medio; MR: LSC = 3,267 · MR medio). «Calcular seguimiento» los fija como versión; los lotes posteriores se comparan contra esa versión hasta que Calidad recalcule con motivo, y las versiones se conservan. Con menos de 10 lotes se avisa que son exploratorios. Llevan la marca DEMO cuando vienen de datos DEMO;
+  - señales: regla 1 (punto fuera de LSC o LIC). «Registrar señal» guarda investigación, acción, responsable, verificación y estado (abierta o cerrada);
+  - «Exportar datos» (CSV de la serie) e «Importar CSV» de históricos con vista previa (válidas, sin duración, duplicadas, omitidas y con error). El CSV del listado de fichas suma las columnas Campaña y Producto;
+  - consultan todos; importar, excluir, calcular y registrar señales es solo de Calidad. El respaldo incluye las importaciones, los históricos, las versiones, las señales y las exclusiones;
+  - DEMO: 10 históricos ficticios (HIST-01…10, «DEMO — valores ficticios», HIST-06 sin duración) importados al cargar la demostración.
 
 **Prioridad acordada para la tesis:** antes de la 2c se adelantan las pantallas clave de Dosificación y de Trasiego, con datos DEMO terminados y capturas a 1200 px (ver Fases 3 y 4).
 

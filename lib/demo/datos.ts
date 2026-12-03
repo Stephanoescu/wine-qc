@@ -26,6 +26,7 @@ import { aplicarDecision, construirLote } from "@/lib/recepcion/lote";
 import type { BorradorLote, EstadoLote, LoteV2 } from "@/lib/recepcion/tipos";
 import { aprobarVersion, getVersiones } from "@/lib/trituracion/config-gaps";
 import type { FirmaRol, VersionTablaGaps } from "@/lib/trituracion/tipos";
+import { historicosDemo } from "./datos-fase2d";
 import { USUARIOS_POR_DEFECTO, getUsuarios, reemplazarUsuarios, type UsuarioDemo } from "./usuarios";
 import { catalogosDemo, trituracionDemo } from "./datos-fase1";
 import { perfilMaceracionDemo } from "./datos-fase2";
@@ -133,6 +134,8 @@ export interface ResumenDemo {
   dosificaciones: string;
   /** Inventario de DEMO-010 en T-04 y TRA-0001 cerrada. */
   trasiegos: string;
+  /** Importación SPC DEMO de 10 históricos ficticios (2d). */
+  spc: string;
 }
 
 /**
@@ -333,7 +336,10 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
   // TRA-0002 sin iniciar, creada 30 min antes de cargar la demostración.
   const tra2 = tra.ok ? trasiegoDemoPendiente(lotes[9], deMinutos(Math.floor(aMinutos(local)! / 5) * 5 - 30)) : tra;
   const trasiegos = !tra.ok ? tra.error : !tra2.ok ? tra2.error : tra.creado ? "TRA-0001 y TRA-0002 creadas" : "TRA-0001 y TRA-0002 ya estaban";
-  return { ok: true, resumen: { lotes: lotes.length, tablaGaps, trituracion, perfilMaceracion, maceraciones, dosificaciones, trasiegos } };
+  // SPC (2d): históricos DEMO ficticios importados con el importador de Calidad
+  const sp = historicosDemo(hoy, ahora);
+  const spc = !sp.ok ? sp.error : sp.creada ? "10 históricos DEMO importados" : "los históricos DEMO ya estaban";
+  return { ok: true, resumen: { lotes: lotes.length, tablaGaps, trituracion, perfilMaceracion, maceraciones, dosificaciones, trasiegos, spc } };
 }
 
 /** Cantidad de lotes de demostración guardados. */

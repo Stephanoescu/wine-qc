@@ -85,6 +85,8 @@ export const ACCIONES = {
   // Trasiego (Fase 4)
   operarTrasiego: OPERARIO_PRODUCCION,
   avTrasiego: ["Calidad", "Laboratorio"],
+  // SPC de Maceración (2d): importar, excluir, guardar límites y registrar señales
+  spcMac: ["Calidad"],
 } as const satisfies Record<string, readonly RolUsuario[]>;
 
 /** Roles del usuario que valen para una firma. */

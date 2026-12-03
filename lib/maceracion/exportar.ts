@@ -18,11 +18,22 @@ export const fh = (x: FechaHora | null | undefined) => (x ? x.replace("T", " ") 
 export interface FilaFicha {
   m: Maceracion;
   tanque: string;
+  campania: string;
+  producto: string;
   incidencias: number;
 }
 
-export function filasFichas(fichas: Maceracion[], incidencias: Incidencia[], codigoTanque: (id: string) => string): FilaFicha[] {
-  return fichas.map((m) => ({ m, tanque: codigoTanque(m.identificacion.tanqueId), incidencias: incidencias.filter((i) => i.modulo === "maceracion" && i.operacionId === m.id).length }));
+/** Nombres de catálogo (campaña y producto) para el CSV y el SPC. */
+export type NombreCatalogo = (catalogo: "campanias" | "productos", id: string) => string;
+
+export function filasFichas(fichas: Maceracion[], incidencias: Incidencia[], codigoTanque: (id: string) => string, nombre: NombreCatalogo = () => ""): FilaFicha[] {
+  return fichas.map((m) => ({
+    m,
+    tanque: codigoTanque(m.identificacion.tanqueId),
+    campania: m.identificacion.campaniaId ? nombre("campanias", m.identificacion.campaniaId) : "",
+    producto: m.identificacion.productoId ? nombre("productos", m.identificacion.productoId) : "",
+    incidencias: incidencias.filter((i) => i.modulo === "maceracion" && i.operacionId === m.id).length,
+  }));
 }
 
 const evalTemporal = (m: Maceracion) => (m.separacion.registro && m.separacion.evaluacionTemporal ? (NOMBRE_EVALUACION_TEMPORAL[m.separacion.evaluacionTemporal as EvaluacionTemporal] ?? m.separacion.evaluacionTemporal) : "");
@@ -33,6 +44,8 @@ export const COLUMNAS_FICHAS: ColumnaCSV<FilaFicha>[] = [
   { titulo: "Variedad", valor: (f) => f.m.identificacion.variedad },
   { titulo: "Tanque", valor: (f) => (f.m.identificacion.tanqueId ? f.tanque : "") },
   { titulo: "Estado", valor: (f) => NOMBRE_ESTADO_MACERACION[f.m.estado] },
+  { titulo: "Campaña", valor: (f) => f.campania },
+  { titulo: "Producto", valor: (f) => f.producto },
   { titulo: "Perfil", valor: (f) => f.m.parametros.perfil?.codigo ?? "" },
   { titulo: "Versión del perfil", valor: (f) => f.m.parametros.perfil?.version ?? null },
   { titulo: "Inicio (primer contacto)", valor: (f) => fh(f.m.inicio.registro ? f.m.inicio.primerContacto : "") },

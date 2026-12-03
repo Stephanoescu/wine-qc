@@ -7,6 +7,23 @@ import { getDosificaciones, reemplazarDosificaciones } from "@/lib/dosificacion/
 import type { FichaDosificacion } from "@/lib/dosificacion/tipos";
 import { getMaceraciones, reemplazarMaceraciones } from "@/lib/maceracion/almacen";
 import { getAlertas, reemplazarAlertas, type AlertaMaceracion } from "@/lib/maceracion/alertas";
+import {
+  getExclusiones,
+  getHistoricos,
+  getImportaciones,
+  getSenales,
+  getVersionesSPC,
+  reemplazarExclusiones,
+  reemplazarHistoricos,
+  reemplazarImportaciones,
+  reemplazarSenales,
+  reemplazarVersionesSPC,
+  type ExclusionSPC,
+  type HistoricoSPC,
+  type ImportacionSPC,
+  type SenalSPC,
+  type VersionSPC,
+} from "@/lib/maceracion/spc";
 import { getTrasiegos, reemplazarTrasiegos } from "@/lib/trasiego/almacen";
 import type { FichaTrasiego } from "@/lib/trasiego/tipos";
 import type { Maceracion } from "@/lib/maceracion/tipos";
@@ -33,6 +50,11 @@ export interface DatosModelo {
   dosificaciones: FichaDosificacion[];
   trasiegos: FichaTrasiego[];
   alertas: AlertaMaceracion[];
+  spcImportaciones: ImportacionSPC[];
+  spcHistoricos: HistoricoSPC[];
+  spcVersiones: VersionSPC[];
+  spcSenales: SenalSPC[];
+  spcExclusiones: ExclusionSPC[];
 }
 
 export type ClaveModelo = keyof DatosModelo;
@@ -51,6 +73,11 @@ export const NOMBRE_DATO_MODELO: Record<ClaveModelo, string> = {
   dosificaciones: "Operaciones de dosificación",
   trasiegos: "Fichas de trasiego",
   alertas: "Alertas de maceración",
+  spcImportaciones: "Importaciones SPC",
+  spcHistoricos: "Históricos SPC importados",
+  spcVersiones: "Versiones de límites SPC",
+  spcSenales: "Señales SPC",
+  spcExclusiones: "Exclusiones SPC",
 };
 
 export const CLAVES_MODELO = Object.keys(NOMBRE_DATO_MODELO) as ClaveModelo[];
@@ -70,6 +97,11 @@ export function datosModelo(): DatosModelo {
     dosificaciones: getDosificaciones(),
     trasiegos: getTrasiegos(),
     alertas: getAlertas(),
+    spcImportaciones: getImportaciones(),
+    spcHistoricos: getHistoricos(),
+    spcVersiones: getVersionesSPC(),
+    spcSenales: getSenales(),
+    spcExclusiones: getExclusiones(),
   };
 }
 
@@ -97,6 +129,11 @@ const MARCA: Record<ClaveModelo, (x: never) => string> = {
   dosificaciones: (x: FichaDosificacion) => x.updatedAt ?? "",
   trasiegos: (x: FichaTrasiego) => x.updatedAt ?? "",
   alertas: (x: AlertaMaceracion) => [x.emitida.fecha, x.vista?.fecha, x.atendida?.fecha, x.cerrada?.fecha].filter(Boolean).sort().pop() ?? "",
+  spcImportaciones: (x: ImportacionSPC) => x.quitada?.fecha ?? x.fecha,
+  spcHistoricos: () => "",
+  spcVersiones: (x: VersionSPC) => x.fecha,
+  spcSenales: (x: SenalSPC) => x.cierre?.fecha ?? x.fecha,
+  spcExclusiones: (x: ExclusionSPC) => x.anulada?.fecha ?? x.fecha,
 } as Record<ClaveModelo, (x: never) => string>;
 
 export interface PlanDato<T> {
@@ -150,6 +187,11 @@ export function aplicarModelo(plan: PlanModelo): Resultado {
   if (cambia("dosificaciones")) escritos.push(reemplazarDosificaciones(plan.dosificaciones.resultado));
   if (cambia("trasiegos")) escritos.push(reemplazarTrasiegos(plan.trasiegos.resultado));
   if (cambia("alertas")) escritos.push(reemplazarAlertas(plan.alertas.resultado));
+  if (cambia("spcImportaciones")) escritos.push(reemplazarImportaciones(plan.spcImportaciones.resultado));
+  if (cambia("spcHistoricos")) escritos.push(reemplazarHistoricos(plan.spcHistoricos.resultado));
+  if (cambia("spcVersiones")) escritos.push(reemplazarVersionesSPC(plan.spcVersiones.resultado));
+  if (cambia("spcSenales")) escritos.push(reemplazarSenales(plan.spcSenales.resultado));
+  if (cambia("spcExclusiones")) escritos.push(reemplazarExclusiones(plan.spcExclusiones.resultado));
   return escritos.find((r) => !r.ok) ?? { ok: true };
 }
 

@@ -64,12 +64,12 @@ export default function MaceracionPage() {
           >
             <Wrench className="w-4 h-4" /> Equipos
           </Link>
-          <span
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 text-sm font-bold text-slate-400"
-            title="Sub-fase 2d"
+          <Link
+            href="/maceracion/spc"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold text-marine hover:bg-slate-50"
           >
-            <LineChart className="w-4 h-4" /> Seguimiento SPC · próximamente
-          </span>
+            <LineChart className="w-4 h-4" /> Seguimiento SPC
+          </Link>
         </div>
         {esCliente ? (
           <Listado />
@@ -97,6 +97,7 @@ function Listado() {
     fichas,
     getIncidencias(),
     (id) => getElemento("tanques", id)?.codigo ?? "",
+    (c, id) => getElemento(c, id)?.nombre ?? "",
   );
   return (
     <div className="flex flex-col gap-3">
