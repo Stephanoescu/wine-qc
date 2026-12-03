@@ -6,12 +6,14 @@
 // nunca se aceptan decrecientes. No se calcula ningún «oxígeno».
 // ============================================================
 import { litros } from "@/lib/catalogos/reglas";
+import { ACCIONES, motivoSinRol } from "@/lib/config/permisos";
 import { aISO, aMinutos, minutosEntre, type FechaHora } from "@/lib/maceracion/tiempo";
 import type { Movimiento, UsuarioMovimiento } from "@/lib/movimientos/tipos";
 import { NOMBRE_ESTADO_INCIDENCIA, crearIncidencia, type FirmaHecho, type Hallazgo, type Incidencia } from "@/lib/operacion/incidencias";
 import { nuevoId } from "@/lib/recepcion/borrador";
 import { formatear, redondear, validarNumero } from "@/lib/recepcion/validacion";
 import type { FirmaRol } from "@/lib/trituracion/tipos";
+import { LIMPIEZA_VACIA, MONTAJE_VACIO, faltantesPantalla3, faltantesPantalla4, puedeOperar, tarjetasActivas } from "./preparacion";
 import { MENSAJES_HALLAZGO, MOMENTOS_TRASIEGO, RESPUESTAS } from "./textos";
 import {
   NOMBRE_MOMENTO,
@@ -21,6 +23,7 @@ import {
   type EvaluacionTrasiego,
   type FichaTrasiego,
   type MomentoControl,
+  type ReferenciaConsultada,
   type ResultadoTrasiego,
   type SeguimientoAV,
 } from "./tipos";
@@ -59,8 +62,8 @@ export function fichaNuevaTrasiego(registradoPor: FirmaHecho, ahora: string): Fi
       contadorId: "",
       contadorLegible: null,
     },
-    limpieza: null,
-    montaje: null,
+    limpieza: structuredClone(LIMPIEZA_VACIA),
+    montaje: structuredClone(MONTAJE_VACIO),
     validacion: null,
     transferencia: { inicioReal: "", lecturaInicial: "", inicio: null, lecturaActual: "", controles: [], pausas: [] },
     cierre: {
@@ -159,6 +162,40 @@ export function bloqueosPantalla2(f: FichaTrasiego, contadorVigente: boolean | n
   if (t.contadorLegible === null) r.push("Confirme que la pantalla del contador es legible");
   if (t.contadorLegible === false) r.push("La pantalla del contador no es legible");
   return r;
+}
+
+// ─────────────────────────────────────────
+// 04 · «Validar preparación» (revisa 01 a 04)
+// ─────────────────────────────────────────
+const motivoSinRolTra = () => motivoSinRol(ACCIONES.operarTrasiego);
+
+export interface ContextoValidacion {
+  contadorVigente: boolean | null;
+  /** Referencia de limpieza del catálogo hoy, por equipoId (manguera y bomba). */
+  limpiezaCatalogo: Record<string, ReferenciaConsultada | null>;
+}
+
+export function faltantesValidacion(f: FichaTrasiego, ctx: ContextoValidacion): string[] {
+  return [
+    ...faltantesPantalla1(f).map((x) => `01 · ${x}`),
+    ...bloqueosPantalla2(f, ctx.contadorVigente).map((x) => `02 · ${x}`),
+    ...faltantesPantalla3(f, ctx.limpiezaCatalogo).map((x) => `03 · ${x}`),
+    ...faltantesPantalla4(f).map((x) => `04 · ${x}`),
+  ];
+}
+
+/** «Validar preparación»: registra quién valida y cuándo; después 01–04 quedan de solo lectura. */
+export function validarPreparacion(f: FichaTrasiego, ctx: ContextoValidacion, por: FirmaHecho, ahoraISO: string): FichaTrasiego {
+  if (!puedeOperar(por)) throw new Error(motivoSinRolTra());
+  if (f.validacion) throw new Error("La preparación ya está validada");
+  const falta = faltantesValidacion(f, ctx);
+  if (falta.length) throw new Error(`No se puede validar: ${falta[0]}${falta.length > 1 ? ` (y ${falta.length - 1} más)` : ""}`);
+  return { ...f, validacion: { por, fecha: ahoraISO } };
+}
+
+/** Equipos conformes de la 03 (resumen). */
+export function equiposPreparacion(f: FichaTrasiego): string[] {
+  return tarjetasActivas(f).map((e) => e.nombre);
 }
 
 // ─────────────────────────────────────────
@@ -551,8 +588,7 @@ export function estadoDerivado(f: FichaTrasiego): EstadoTrasiego {
 export function pantallaMaxima(f: FichaTrasiego, contadorVigente: boolean | null): number {
   if (faltantesPantalla1(f).length) return 1;
   if (bloqueosPantalla2(f, contadorVigente).length) return 2;
-  if (!f.limpieza) return 3;
-  if (!f.validacion) return 4;
+  if (!f.validacion) return faltantesPantalla3(f).length ? 3 : 4;
   if (!f.cierre.registro) return 6;
   return 7;
 }

@@ -1,9 +1,8 @@
 // ============================================================
 // Ficha de Trasiego (una por transferencia; TRA-0001). Un lote puede
 // tener varios trasiegos, pero cada transferencia tiene su ID.
-// En esta ronda se construyen las pantallas 01, 02, 05, 06 y 07; la
-// 03 (limpieza) y la 04 (montaje) llegan en la sub-fase 4b y, por
-// ahora, solo se muestran con los datos DEMO.
+// Pantallas 01 a 07; la 03 (limpieza) y la 04 (montaje) desde la
+// sub-fase 4b, con el No original y su corrección conservados.
 // El estado analítico (acidez volátil) es independiente del operativo.
 // ============================================================
 import type { FechaHora } from "@/lib/maceracion/tiempo";
@@ -111,6 +110,102 @@ export interface SeguimientoAV {
   registro: Digitacion;
 }
 
+// ─────────────────────────────────────────
+// 03 · Limpieza de los equipos (sub-fase 4b)
+// ─────────────────────────────────────────
+export type RolEquipoTra = "receptor" | "manguera" | "bomba" | "accesorio";
+export const NOMBRE_ROL_EQUIPO: Record<RolEquipoTra, string> = { receptor: "Receptor", manguera: "Manguera", bomba: "Bomba", accesorio: "Accesorio" };
+
+/** Referencia de limpieza del catálogo consultada al registrar (manguera y bomba). */
+export interface ReferenciaConsultada {
+  codigo: string;
+  vigente: boolean;
+  /** «Vigente hasta 15/12/2026», «Venció el …», «Sin registro». */
+  detalle: string;
+}
+
+/** Una comprobación registrada (la original o una reinspección). No se edita después. */
+export interface ComprobacionLimpieza {
+  id: string;
+  /** Hora real de la comprobación. */
+  hora: FechaHora;
+  /** Limpio y sin residuos. */
+  limpio: boolean;
+  /** Inspección física: sin suciedad, residuos ni daños visibles. */
+  inspeccion: boolean;
+  /** Solo el receptor: tapa y juntas íntegras. */
+  tapaJuntas: boolean | null;
+  /** Solo el receptor: venteos y alivios operativos. */
+  venteos: boolean | null;
+  /** Código o fecha del registro de limpieza vigente (se referencia, no se sustituye). */
+  registroLimpieza: string;
+  responsableLimpieza: string;
+  catalogo: ReferenciaConsultada | null;
+  /** Reinspección: hallazgo al que responde (la original no lo tiene). */
+  hallazgoId?: string;
+  registro: Digitacion;
+}
+
+/** Hallazgo de la preparación: se corrige antes de que circule vino (no es incidencia). */
+export interface HallazgoPreparacion {
+  id: string;
+  hallazgo: string;
+  /** Limpieza o corrección solicitada. */
+  accion: string;
+  hora: FechaHora;
+  responsable: string;
+  registro: Digitacion;
+}
+
+export interface EquipoLimpiezaTra {
+  id: string;
+  rol: RolEquipoTra;
+  /** Tanque o equipo del catálogo; vacío en un accesorio. */
+  equipoId: string;
+  /** «Receptor T-06», «Manguera MAN-02», «Acoples y juntas ACC-01». */
+  nombre: string;
+  comprobaciones: ComprobacionLimpieza[];
+  hallazgos: HallazgoPreparacion[];
+  /** Reemplazado antes de validar: se conserva su historial, no cuenta. */
+  retirado?: boolean;
+}
+
+// ─────────────────────────────────────────
+// 04 · Montaje y preparación (sub-fase 4b)
+// ─────────────────────────────────────────
+export type ClaveMontaje =
+  | "mangueraAlimentaria"
+  | "mangueraSinDanos"
+  | "mangueraLongitud"
+  | "mangueraJuntas"
+  | "bombaSinDanos"
+  | "bombaFunciona"
+  | "rutaCorrecta"
+  | "acoplesFirmes"
+  | "juntasCompletas"
+  | "ramalesCerrados"
+  | "lineaPreparada"
+  | "descargaFijada"
+  | "sinAireacion";
+
+/** Una respuesta Sí/No registrada; un Sí después de un No lleva la corrección. */
+export interface RespuestaMontaje {
+  valor: boolean;
+  correccion: string;
+  por: FirmaHecho;
+  /** ISO de registro. */
+  fecha: string;
+  /** Manguera o bomba a la que se refiere (si cambia el equipo, se responde de nuevo). */
+  equipoId?: string;
+}
+
+export interface MontajeTra {
+  /** Referencia de arranque y parada de la bomba (p. ej. IT-BOM-01). */
+  instruccionBomba: string;
+  entrada: "inferior" | "superior" | "";
+  respuestas: Partial<Record<ClaveMontaje, RespuestaMontaje[]>>;
+}
+
 export interface FichaTrasiego {
   version: 1;
   id: string;
@@ -144,11 +239,11 @@ export interface FichaTrasiego {
     contadorId: string;
     contadorLegible: boolean | null;
   };
-  /** Pantalla 03 (4b): por equipo. */
-  limpieza: { equipos: { equipoId: string; nombre: string; limpio: boolean; registro: string; responsable: string; inspeccion: boolean }[]; tapaJuntas: boolean; venteos: boolean } | null;
-  /** Pantalla 04 (4b). */
-  montaje: { mangueraId: string; bombaId: string; rutaConexiones: boolean; entrada: "inferior" | "superior"; descargaFijada: boolean; sinAireacion: boolean } | null;
-  /** «Preparación validada» (pantalla 04). */
+  /** Pantalla 03: una tarjeta por equipo, con sus comprobaciones y hallazgos. */
+  limpieza: { equipos: EquipoLimpiezaTra[] };
+  /** Pantalla 04: manguera y bomba son las de la 03. */
+  montaje: MontajeTra;
+  /** «Validar preparación» (pantalla 04): revisa 01–04. */
   validacion: Digitacion | null;
   transferencia: {
     inicioReal: FechaHora;

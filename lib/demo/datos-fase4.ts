@@ -11,6 +11,9 @@
 // Se arma con las mismas reglas del módulo.
 // ============================================================
 import type { Resultado } from "@/lib/almacen/local";
+import { getElemento } from "@/lib/catalogos/almacen";
+import { estadoInstrumento, referenciaVigente } from "@/lib/catalogos/reglas";
+import { NOMBRE_TIPO_EQUIPO } from "@/lib/catalogos/tipos";
 import type { Rol } from "@/lib/config/roles";
 import { aISO, sumarMinutos, type FechaHora } from "@/lib/maceracion/tiempo";
 import { getMovimientos, guardarMovimientos } from "@/lib/movimientos/almacen";
@@ -19,8 +22,10 @@ import type { Movimiento } from "@/lib/movimientos/tipos";
 import { agregarSeguimiento, cambiarEstadoIncidencia, getIncidencias, guardarIncidencia, type FirmaHecho, type Incidencia } from "@/lib/operacion/incidencias";
 import type { LoteV2 } from "@/lib/recepcion/tipos";
 import { getTrasiego, guardarTrasiego } from "@/lib/trasiego/almacen";
-import { agregarAV, confirmarReanudacion, enviarACalidad, estadoDerivado, fichaNuevaTrasiego, registrarControl, registrarEvaluacionTra, registrarInicio } from "@/lib/trasiego/reglas";
-import type { FichaTrasiego } from "@/lib/trasiego/tipos";
+import { elegirEquipo, registrarComprobacion, responderMontaje } from "@/lib/trasiego/preparacion";
+import { agregarAV, confirmarReanudacion, enviarACalidad, estadoDerivado, fichaNuevaTrasiego, registrarControl, registrarEvaluacionTra, registrarInicio, validarPreparacion } from "@/lib/trasiego/reglas";
+import { PREGUNTAS_MONTAJE } from "@/lib/trasiego/textos";
+import type { FichaTrasiego, ReferenciaConsultada } from "@/lib/trasiego/tipos";
 import type { FirmaRol } from "@/lib/trituracion/tipos";
 import { USUARIOS_POR_DEFECTO, getUsuarios } from "./usuarios";
 
@@ -32,6 +37,54 @@ function usuario(id: string) {
 }
 const hecho = (id: string, rol: Rol): FirmaHecho => ({ nombre: usuario(id).nombre, rol, usuarioId: id });
 const firma = (id: string, rol: Rol, fecha: string): FirmaRol => ({ nombre: usuario(id).nombre, rol, fecha, usuarioId: id });
+
+/** Referencia de limpieza del catálogo tal como se consultó en una fecha (instantánea). */
+function refLimpiezaEn(equipoId: string, dia: string): ReferenciaConsultada | null {
+  const e = getElemento("equipos", equipoId);
+  if (!e) return null;
+  const { ref, estado } = referenciaVigente(e, "limpieza", dia);
+  return { codigo: ref?.codigo ?? "", vigente: estado.vigente, detalle: estado.vigente ? `vigente hasta ${estado.hasta.split("-").reverse().join("/")}` : estado.motivo };
+}
+
+const nombreEquipo = (id: string) => {
+  const e = getElemento("equipos", id);
+  return e ? `${NOMBRE_TIPO_EQUIPO[e.tipo]} ${e.codigo}` : id;
+};
+
+/**
+ * 03 y 04 de TRA-0001 con las reglas del módulo: receptor, manguera y bomba
+ * conformes (todo Sí, sin hallazgos), montaje completo y validación.
+ */
+function prepararTRA0001(f: FichaTrasiego, t: (min: number) => FechaHora, iso: (min: number) => string, por: FirmaHecho): FichaTrasiego {
+  const dia = t(0).slice(0, 10);
+  const responsable = usuario("demo-operario").nombre;
+  const comun = { limpio: true, inspeccion: true, responsableLimpieza: responsable };
+  f = registrarComprobacion(
+    f,
+    { rol: "receptor", equipoId: "demo-tanque-t06", nombre: "Receptor T-06" },
+    { ...comun, hora: t(-26), tapaJuntas: true, venteos: true, registroLimpieza: `LIM-T06 (${MARCA})` },
+    null,
+    por,
+    iso(-26),
+  );
+  for (const [rol, equipoId, min] of [["manguera", "demo-equipo-man02", -24], ["bomba", "demo-equipo-bom02", -22]] as const) {
+    f = elegirEquipo(f, rol, equipoId, nombreEquipo(equipoId));
+    const tarjeta = f.limpieza.equipos.find((e) => e.rol === rol && !e.retirado)!;
+    const cat = refLimpiezaEn(equipoId, dia);
+    f = registrarComprobacion(f, { tarjetaId: tarjeta.id, rol, equipoId, nombre: tarjeta.nombre }, { ...comun, hora: t(min), tapaJuntas: null, venteos: null, registroLimpieza: cat?.codigo ?? "" }, cat, por, iso(min));
+  }
+  f = { ...f, montaje: { ...f.montaje, instruccionBomba: `IT-BOM-02 (${MARCA})`, entrada: "inferior" } };
+  const claves = PREGUNTAS_MONTAJE.flatMap((g) => g.preguntas.map((p) => p.clave));
+  claves.forEach((c, k) => {
+    f = responderMontaje(f, c, true, "", por, iso(-18 + Math.floor((k * 6) / claves.length)));
+  });
+  const contador = getElemento("instrumentos", f.tanques.contadorId);
+  const ctx = {
+    contadorVigente: contador ? estadoInstrumento(contador, dia).vigente : null,
+    limpiezaCatalogo: { "demo-equipo-man02": refLimpiezaEn("demo-equipo-man02", dia), "demo-equipo-bom02": refLimpiezaEn("demo-equipo-bom02", dia) },
+  };
+  return validarPreparacion(f, ctx, por, iso(-10));
+}
 
 /** Inventario inicial verificado de DEMO-010 en T-04 (4 900 L). */
 export function inventarioT04(lote: LoteV2, fecha: FechaHora): Resultado & { creado?: boolean } {
@@ -54,8 +107,9 @@ export function inventarioT04(lote: LoteV2, fecha: FechaHora): Resultado & { cre
 }
 
 /**
- * TRA-0002: T-06 → T-02 (1 000 L del vino de DEMO-010), con 01–04 listas y la
- * preparación validada, sin iniciar: para probar a mano las pantallas 05, 06 y 07.
+ * TRA-0002: T-06 → T-02 (1 000 L del vino de DEMO-010), con 01–02 listas y
+ * detenida en la 03 (limpieza y montaje vacíos, sin validar): para probar a mano
+ * de la 03 a la 07. La manguera MAN-01 tiene la limpieza vencida en el catálogo.
  */
 export function trasiegoDemoPendiente(lote: LoteV2, creado: FechaHora): Resultado & { creado?: boolean } {
   const id = "demo-tra-0002";
@@ -70,7 +124,7 @@ export function trasiegoDemoPendiente(lote: LoteV2, creado: FechaHora): Resultad
     id,
     demo: true,
     creadoEn: aISO(creado),
-    pantalla: 5,
+    pantalla: 3,
     identificacion: { ...base.identificacion, orden: `OT-025 (${MARCA})`, registradoPor: operario },
     tanques: {
       ...base.tanques,
@@ -81,9 +135,6 @@ export function trasiegoDemoPendiente(lote: LoteV2, creado: FechaHora): Resultad
       limiteReceptorL: "8500",
       contenidoReceptorL: "0",
     },
-    limpieza: { ...base.limpieza!, equipos: base.limpieza!.equipos.map((e) => (e.equipoId === "demo-tanque-t06" ? { ...e, equipoId: "demo-tanque-t02", nombre: "Receptor T-02", registro: `LIM-T02 (${MARCA})` } : e)) },
-    montaje: base.montaje,
-    validacion: { por: operario, fecha: aISO(sumarMinutos(creado, 10)) },
   };
   const g = guardarTrasiego({ ...f, estado: estadoDerivado(f) }, aISO(sumarMinutos(creado, 10)));
   return g.ok ? { ok: true, creado: true } : g;
@@ -131,21 +182,11 @@ export function trasiegoDemo(lote: LoteV2, inicio: FechaHora): Resultado & { cre
       contadorId: "demo-instr-cnt01",
       contadorLegible: true,
     },
-    limpieza: {
-      equipos: [
-        { equipoId: "demo-tanque-t06", nombre: "Receptor T-06", limpio: true, registro: `LIM-T06 (${MARCA})`, responsable: usuario("demo-operario").nombre, inspeccion: true },
-        { equipoId: "demo-equipo-man02", nombre: "Manguera MAN-02", limpio: true, registro: "LIM-026 (DEMO)", responsable: usuario("demo-operario").nombre, inspeccion: true },
-        { equipoId: "demo-equipo-bom02", nombre: "Bomba BOM-02", limpio: true, registro: "LIM-027 (DEMO)", responsable: usuario("demo-operario").nombre, inspeccion: true },
-      ],
-      tapaJuntas: true,
-      venteos: true,
-    },
-    montaje: { mangueraId: "demo-equipo-man02", bombaId: "demo-equipo-bom02", rutaConexiones: true, entrada: "inferior", descargaFijada: true, sinAireacion: true },
-    validacion: { por: operario, fecha: iso(-10) },
     transferencia: { ...f.transferencia, inicioReal: t(0), lecturaInicial: "1200" },
   };
   const todoSi = { descargaEstable: true, sinCaidaLibre: true, sinSalpicaduras: true, conexionesSinAnomalias: true };
   try {
+    f = prepararTRA0001(f, t, iso, operario);
     f = registrarInicio(f, ctx(0));
     // Inicio: salpicadura → incidencia y pausa; corrección, recontrol y reanudación.
     let r = registrarControl(f, { momento: "inicio", hora: t(1), lectura: "1215", respuestas: { ...todoSi, sinSalpicaduras: false } }, ctx(2));

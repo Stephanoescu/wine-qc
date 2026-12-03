@@ -3,15 +3,15 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertOctagon } from "lucide-react";
-import { getElemento } from "@/lib/catalogos/almacen";
 import { textoFechaHora, textoHora, textoMinutos } from "@/lib/maceracion/tiempo";
 import { guardarMovimientos } from "@/lib/movimientos/almacen";
 import type { Movimiento } from "@/lib/movimientos/tipos";
 import { guardarIncidencia, type Incidencia } from "@/lib/operacion/incidencias";
 import { formatear } from "@/lib/recepcion/validacion";
 import { guardarTrasiego } from "@/lib/trasiego/almacen";
+import { equipoDe, estadoTarjeta, faltantesPantalla3, respuestaActual, tarjetasActivas } from "@/lib/trasiego/preparacion";
 import { bloqueosPantalla2, calculoCierre, calculoTanques, controlDe, estadoDerivado, faltantesPantalla1, pantallaMaxima } from "@/lib/trasiego/reglas";
-import { MOMENTOS_TRASIEGO, PANTALLAS_CONSTRUIDAS_TRA, PANTALLAS_TRASIEGO, TIPOS_INCIDENCIA_TRASIEGO, TITULO_TRASIEGO } from "@/lib/trasiego/textos";
+import { MOMENTOS_TRASIEGO, NOMBRE_ENTRADA, PANTALLAS_TRASIEGO, PREGUNTAS_MONTAJE, TIPOS_INCIDENCIA_TRASIEGO, TITULO_TRASIEGO } from "@/lib/trasiego/textos";
 import { NOMBRE_ESTADO_AV, NOMBRE_ESTADO_TRASIEGO, NOMBRE_MOMENTO, NOMBRE_RESULTADO_TRASIEGO, type FichaTrasiego } from "@/lib/trasiego/tipos";
 import { EncabezadoPagina } from "@/components/comun/EncabezadoPagina";
 import { PantallaOperacion } from "@/components/operacion/PantallaOperacion";
@@ -19,14 +19,15 @@ import { PanelIncidencias } from "@/components/operacion/Incidencias";
 import { PanelRelevos } from "@/components/operacion/Relevos";
 import { Aviso, SectionCard } from "@/components/recepcion/WizardUI";
 import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
-import { ProximamenteTra, codigoTanque, contadorVigente } from "./Comunes";
+import { codigoEquipo, codigoTanque, contadorVigente, contextoValidacion } from "./Comunes";
 import { Pantalla1Tra } from "./Pantalla1";
 import { Pantalla2Tra } from "./Pantalla2";
+import { Pantalla3Tra } from "./Pantalla3";
+import { Pantalla4Tra } from "./Pantalla4";
 import { Pantalla5Tra } from "./Pantalla5";
 import { Pantalla6Tra } from "./Pantalla6";
 import { Pantalla7Tra } from "./Pantalla7";
 
-const construida = (n: number) => (PANTALLAS_CONSTRUIDAS_TRA as readonly number[]).includes(n);
 const L = (n: number | null) => (n === null ? "—" : `${formatear(n, 2, 0)} L`);
 
 function ResumenTrasiego({ f }: { f: FichaTrasiego }) {
@@ -39,8 +40,8 @@ function ResumenTrasiego({ f }: { f: FichaTrasiego }) {
     ["Lote / orden", `${f.identificacion.codigoLote || "—"} · ${f.identificacion.orden || "—"}`],
     ["Origen → receptor", `${codigoTanque(f.tanques.origenId)} → ${codigoTanque(f.tanques.receptorId)}`],
     ["Programado / 50 %", `${L(c.programado)} / ${L(c.punto50)}`],
-    ["Limpieza (03)", f.limpieza ? `${f.limpieza.equipos.map((e) => e.nombre).join(", ")} · conformes` : "Pendiente (sub-fase 4b)"],
-    ["Montaje (04)", f.montaje ? `Manguera ${getElemento("equipos", f.montaje.mangueraId)?.codigo ?? "—"} · bomba ${getElemento("equipos", f.montaje.bombaId)?.codigo ?? "—"} · entrada ${f.montaje.entrada}` : "Pendiente (sub-fase 4b)"],
+    ["Limpieza (03)", resumenLimpieza(f)],
+    ["Montaje (04)", resumenMontaje(f)],
     ["Preparación", f.validacion ? `Validada por ${f.validacion.por.nombre}` : "Sin validar"],
     ["Inicio / lectura inicial", f.transferencia.inicio ? `${textoFechaHora(f.transferencia.inicioReal)} · ${f.transferencia.lecturaInicial} L` : "—"],
     ...(["inicio", "cincuenta", "final_previo"] as const).map((m): [string, string] => {
@@ -62,6 +63,22 @@ function ResumenTrasiego({ f }: { f: FichaTrasiego }) {
       ))}
     </dl>
   );
+}
+
+function resumenLimpieza(f: FichaTrasiego): string {
+  const t = tarjetasActivas(f);
+  if (!t.length) return "Pendiente";
+  const hallazgos = t.reduce((n, e) => n + e.hallazgos.length, 0);
+  return `${t.map((e) => `${e.nombre} ${estadoTarjeta(e) === "conforme" ? "conforme" : "pendiente"}`).join(", ")}${hallazgos ? ` · ${hallazgos} hallazgo(s) con reinspección` : ""}`;
+}
+
+function resumenMontaje(f: FichaTrasiego): string {
+  const m = f.montaje;
+  const claves = PREGUNTAS_MONTAJE.flatMap((g) => g.preguntas.map((p) => p.clave));
+  const si = claves.filter((c) => respuestaActual(f, c)?.valor === true).length;
+  const correcciones = claves.reduce((n, c) => n + (m.respuestas[c] ?? []).filter((r) => r.correccion).length, 0);
+  if (!si && !m.entrada && !m.instruccionBomba) return "Pendiente";
+  return `Manguera ${codigoEquipo(equipoDe(f, "manguera"))} · bomba ${codigoEquipo(equipoDe(f, "bomba"))} (${m.instruccionBomba || "sin instrucción"}) · entrada ${m.entrada ? NOMBRE_ENTRADA[m.entrada].toLowerCase() : "—"} · ${si}/${claves.length} Sí${correcciones ? ` · ${correcciones} corrección(es)` : ""}`;
 }
 
 export function AsistenteTrasiego({ inicial }: { inicial: FichaTrasiego }) {
@@ -124,9 +141,11 @@ export function AsistenteTrasiego({ inicial }: { inicial: FichaTrasiego }) {
       ? faltantesPantalla1(f)
       : p === 2 && !soloLectura
         ? bloqueosPantalla2(f, vigente)
-        : !construida(p) && p === maxima
-          ? ["Pantalla en construcción (sub-fase 4b): una ficha nueva continúa desde aquí cuando esté lista"]
-          : p === 5 && !f.transferencia.inicio
+        : p === 3 && !soloLectura
+          ? faltantesPantalla3(f, contextoValidacion(f).limpiezaCatalogo)
+          : p === 4 && !soloLectura
+            ? ["Valide la preparación para pasar a la transferencia"]
+            : p === 5 && !f.transferencia.inicio
             ? ["Registre el inicio real con vino circulando"]
             : p === 6 && !f.cierre.registro
               ? ["Envíe el cierre físico a Calidad para pasar a la revisión"]
@@ -159,11 +178,12 @@ export function AsistenteTrasiego({ inicial }: { inicial: FichaTrasiego }) {
             {p === 1 && <Pantalla1Tra f={f} set={set} />}
           </fieldset>
           {p === 2 && <Pantalla2Tra f={f} set={set} soloLectura={soloLectura} />}
-          {(p === 3 || p === 4) && <ProximamenteTra f={f} n={p} />}
+          {p === 3 && <Pantalla3Tra f={f} guardarFicha={guardar} />}
+          {p === 4 && <Pantalla4Tra f={f} set={set} guardarFicha={guardar} onIr={irA} />}
           {p === 5 && <Pantalla5Tra f={f} set={set} ejecutar={ejecutar} />}
           {p === 6 && <Pantalla6Tra f={f} set={set} ejecutar={ejecutar} />}
           {p === 7 && <Pantalla7Tra f={f} guardarFicha={guardar} />}
-          {soloLectura && p <= 2 && <p className="text-xs font-medium text-slate-500">Con la preparación validada, las pantallas 01 y 02 quedan de solo lectura.</p>}
+          {soloLectura && p <= 3 && <p className="text-xs font-medium text-slate-500">Con la preparación validada, las pantallas 01 a 04 quedan de solo lectura.</p>}
         </PantallaOperacion>
 
         {f.codigo && (

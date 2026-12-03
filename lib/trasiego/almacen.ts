@@ -2,12 +2,13 @@
 // Almacén de fichas de Trasiego (navegador).
 // ============================================================
 import { escribirLista, leerLista, tieneId, type Resultado } from "@/lib/almacen/local";
+import { normalizarPreparacion } from "./preparacion";
 import type { FichaTrasiego } from "./tipos";
 
 export const CLAVE_TRASIEGOS = "wine_qc_trasiegos";
 
 export function getTrasiegos(): FichaTrasiego[] {
-  return (leerLista(CLAVE_TRASIEGOS, tieneId) as FichaTrasiego[]).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return (leerLista(CLAVE_TRASIEGOS, tieneId) as FichaTrasiego[]).map(normalizarPreparacion).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export function getTrasiego(id: string): FichaTrasiego | null {

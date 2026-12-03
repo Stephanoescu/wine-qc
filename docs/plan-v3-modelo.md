@@ -300,10 +300,14 @@ Implementa todo lo que piden ambos.
 - La **especificación de acidez volátil** es un parámetro versionado de Calidad. Sin especificación no se evalúa: el estado queda "Pendiente".
 - **No mostrar ningún "oxígeno = 0" ni porcentaje de exposición calculado.**
 
-### Sub-fases sugeridas
-- **4a:** pantallas 01–04.
-- **4b:** 05–06 e incidencias.
-- **4c:** 07 e informe.
+### Sub-fases (orden real)
+- **Pantallas clave (hecho):** 01, 02, 05, 06 y 07 con incidencias, DEMO TRA-0001 cerrada y capturas de la Figura 13.
+- **4b (hecho):** 03 Limpieza y 04 Montaje.
+  - 03: tarjetas por equipo (receptor, manguera, bomba y accesorios) con comprobación, hallazgo + acción y reinspección; el No original se conserva. La referencia de limpieza del catálogo se consulta, no se reemplaza: si está vencida, la reinspección exige una nueva limpieza con otro código. El catálogo no se modifica. Los hallazgos quedan en la ficha (no son incidencias).
+  - 04: la manguera y la bomba de la 03 (solo lectura), tipo de entrada, instrucción de bomba y 13 preguntas Sí/No; un Sí después de un No exige la corrección. «Validar preparación» (Operario/a o Producción/Planta) deja 01–04 de solo lectura.
+  - Las fichas guardadas antes se normalizan sin inventar respuestas.
+  - DEMO: TRA-0001 con 03/04 completas (todo Sí); TRA-0002 detenida en la 03 (MAN-01 con LIM-020 vencida para probar el hallazgo).
+- **4c (pendiente):** informe de Trasiego.
 
 ### Pruebas
 Las de la guía, por ejemplo:
