@@ -237,8 +237,15 @@ Implementa todo lo que piden ambos.
 - Los registros vinculados por el código de operación y el tanque son: Parámetros, Ficha, Ensayo, Orden e Incidencias de Dosificación.
 
 ### Sub-fases sugeridas
-- **3a:** parámetros y pantallas 1–4.
-- **3b:** pantallas 5–8 (decisión, solución, ensayo, candidatas).
+- **3a (hecha):** perfil PD y pantallas clave 1, 4, 5, 8 y 9, con DOS-0001 hasta la orden autorizada.
+- **3b (hecha, 2026-12-02):** pantallas 2, 3, 6 y 7.
+  - **Perfil PD:** campos estructurados de muestreo: vías autorizadas, punto de válvula y criterio de purga, profundidades SUP/MED/INF (vacío = punto no previsto), mL por punto, mezcla previa y condición y plazo de entrega. Sin vía definida, la toma se bloquea; los demás faltantes no bloquean el muestreo.
+  - **Pantalla 2:** checklist por fases: puesto (Producción), muestreo y análisis (exigido para continuar), ensayo (antes de «Solución preparada») y pesaje y mezcla (en la 3c). «Falta» lleva comentario y la actividad queda pendiente; Laboratorio confirma sus instrumentos.
+  - **Pantalla 3:** vía, checks de la toma, «Registrar toma» (DOS-xxxx-Mn), entrega con acceso cerrado y muestras rotuladas, recepción de Laboratorio con hora y condición, y «Repetir muestra» (-R1), que conserva la anterior.
+  - **Pantalla 6:** solución al 50 % m/v; una concentración distinta bloquea el ensayo hasta revisar el protocolo.
+  - **Pantalla 7:** fila «Sin adición»; adiciones de 25 µL de una en una; se detiene sola al alcanzar el pH objetivo o el tope; «Finalizar ensayo» con motivo.
+  - **Pantalla 8:** solo acepta dosis alcanzadas en el ensayo.
+  - **DEMO:** DOS-0002 empieza en la pantalla 2.
 - **3c:** pantallas 9–11 (orden, pesaje, incorporación).
 - **3d:** pantallas 12–14 (mezcla, control posterior, cierre, informe, edición e historial).
 

@@ -79,6 +79,13 @@ export const ACCIONES = {
   enmendarMac: CALIDAD_ENOLOGIA,
   // Dosificación (Fase 3)
   identificarDos: OPERARIO_PRODUCCION,
+  // 3b: materiales (operario o Producción), instrumentos de laboratorio, puesto (Producción)
+  materialesDos: OPERARIO_PRODUCCION,
+  instrumentosDos: ["Laboratorio"],
+  puestoDos: PRODUCCION,
+  muestreoDos: OPERARIO_PRODUCCION,
+  recepcionMuestrasDos: ["Laboratorio"],
+  ensayoDos: ["Laboratorio"],
   analisisDos: ["Laboratorio"],
   candidatasDos: ["Laboratorio"],
   enviarRevisionDos: ["Enología", "Laboratorio"],

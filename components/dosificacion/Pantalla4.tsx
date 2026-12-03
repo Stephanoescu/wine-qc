@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { FlaskConical } from "lucide-react";
 import { ACCIONES, motivoSinRol, puede } from "@/lib/config/permisos";
 import { useActuando, usuarioRegistro } from "@/lib/demo/usuarios";
+import { muestrasValidas } from "@/lib/dosificacion/muestreo";
 import { agregarAnalisis, analisisVigentes, faltantesAnalisis, faltantesAnalisisFila, homogeneidad, muestraTrabajo } from "@/lib/dosificacion/reglas";
 import type { AnalisisDos, FichaDosificacion, PuntoAnalisis } from "@/lib/dosificacion/tipos";
 import { textoFechaHora } from "@/lib/maceracion/tiempo";
@@ -130,7 +131,8 @@ function FormularioAnalisis({ f, guardarFicha }: { f: FichaDosificacion; guardar
   const [error, setError] = useState<string | null>(null);
   const set = (c: Partial<typeof d>) => setD((x) => ({ ...x, ...c }));
   const falta = faltantesAnalisisFila(d);
-  const muestras = f.muestreo.muestras.map((m) => m.codigo);
+  const validas = muestrasValidas(f);
+  const muestras = validas.map((m) => m.codigo);
   const aRepetir = analisisVigentes(f);
 
   function registrar() {
@@ -151,7 +153,18 @@ function FormularioAnalisis({ f, guardarFicha }: { f: FichaDosificacion; guardar
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
         <FormField label="Muestra" required>
           <div className="flex flex-col gap-1">
-            <StyledInput list="muestras-dos" value={d.muestra} onChange={(e) => set({ muestra: e.target.value })} placeholder="Código de muestra" />
+            <StyledInput
+              list="muestras-dos"
+              aria-label="Muestra"
+              value={d.muestra}
+              onChange={(e) => {
+                const t = e.target.value;
+                const m = validas.find((x) => x.codigo === t);
+                set(m ? { muestra: t, punto: m.punto } : { muestra: t });
+              }}
+              placeholder="Código de muestra"
+            />
+            <span className="text-xs font-medium text-slate-500">{muestras.length ? `Recibidas válidas: ${muestras.join(", ")}; la muestra de trabajo usa su propio código` : "Sin muestras válidas recibidas (pantalla 3)"}</span>
             <datalist id="muestras-dos">
               {muestras.map((m) => (
                 <option key={m} value={m} />

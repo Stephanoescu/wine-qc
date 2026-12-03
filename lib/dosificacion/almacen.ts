@@ -2,12 +2,58 @@
 // Almacén de fichas de Dosificación (navegador).
 // ============================================================
 import { escribirLista, leerLista, tieneId, type Resultado } from "@/lib/almacen/local";
-import type { FichaDosificacion } from "./tipos";
+import { nuevoId } from "@/lib/recepcion/borrador";
+import { CHECKS_SOLUCION, ITEMS_PREPARACION } from "./textos";
+import type { Digitacion, FichaDosificacion } from "./tipos";
 
 export const CLAVE_DOSIFICACIONES = "wine_qc_dosificaciones";
 
+/** Formato anterior a la 3b (pantallas 2, 3 y 6 de solo lectura). */
+interface Anterior {
+  preparacion?: { items?: unknown; checks?: Record<string, boolean>; confirmadoPor?: Digitacion | null };
+  muestreo?: { entregas?: unknown; entrega?: (Digitacion & { condicion: string }) | null; checks?: unknown; recepciones?: unknown };
+  solucion?: { checks?: unknown } | null;
+}
+
+/**
+ * Lleva una ficha guardada con el formato anterior al actual sin inventar
+ * datos: los checks confirmados pasan a ítems «ok» con quien confirmó, y la
+ * antigua «entrega» (Laboratorio recibió) a una entrega con su recepción.
+ */
+export function normalizarFicha(f: FichaDosificacion): FichaDosificacion {
+  const a = f as unknown as Anterior;
+  let x = f;
+  if (a.preparacion && !a.preparacion.items) {
+    const c = a.preparacion.confirmadoPor ?? null;
+    const items = Object.fromEntries(
+      ITEMS_PREPARACION.filter((i) => a.preparacion!.checks?.[i.id] && c).map((i) => [i.id, { estado: "ok" as const, comentario: "", por: c!.por, fecha: c!.fecha }]),
+    );
+    x = { ...x, preparacion: { items } };
+  }
+  if (a.muestreo && !a.muestreo.entregas) {
+    const viejo = a.muestreo.entrega ?? null;
+    const muestras = x.muestreo.muestras ?? [];
+    const entregaId = nuevoId();
+    x = {
+      ...x,
+      muestreo: {
+        via: x.muestreo.via ?? "",
+        checks: {},
+        muestras,
+        entregas: viejo && muestras.length ? [{ id: entregaId, muestras: muestras.map((m) => m.id), accesoCerrado: true, rotuladas: true, por: viejo.por, fecha: viejo.fecha }] : [],
+        recepciones: viejo && muestras.length ? [{ id: nuevoId(), entregaId, hora: "", condicion: viejo.condicion, noValidas: [], por: viejo.por, fecha: viejo.fecha }] : [],
+      },
+    };
+  }
+  if (x.solucion && !(a.solucion && a.solucion.checks)) {
+    const preparada = !!x.solucion.preparada;
+    x = { ...x, solucion: { ...x.solucion, checks: preparada ? Object.fromEntries(CHECKS_SOLUCION.map((c) => [c.id, true])) : {}, concentracionDistinta: preparada ? false : null } };
+  }
+  return x;
+}
+
 export function getDosificaciones(): FichaDosificacion[] {
-  return (leerLista(CLAVE_DOSIFICACIONES, tieneId) as FichaDosificacion[]).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return (leerLista(CLAVE_DOSIFICACIONES, tieneId) as FichaDosificacion[]).map(normalizarFicha).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export function getDosificacion(id: string): FichaDosificacion | null {

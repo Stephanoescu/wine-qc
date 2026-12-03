@@ -14,8 +14,14 @@ import { PanelIncidencias } from "@/components/operacion/Incidencias";
 import { PanelRelevos } from "@/components/operacion/Relevos";
 import { Aviso, SectionCard } from "@/components/recepcion/WizardUI";
 import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
+import { faltantesSolucion } from "@/lib/dosificacion/ensayo";
+import { faltantesPantalla2, faltantesPantalla3 } from "@/lib/dosificacion/muestreo";
 import { Pantalla1, conPerfil } from "./Pantalla1";
+import { Pantalla2 } from "./Pantalla2";
+import { Pantalla3 } from "./Pantalla3";
 import { Pantalla4 } from "./Pantalla4";
+import { Pantalla6 } from "./Pantalla6";
+import { Pantalla7 } from "./Pantalla7";
 import { Pantalla5 } from "./Pantalla5";
 import { Pantalla8 } from "./Pantalla8";
 import { Pantalla9 } from "./Pantalla9";
@@ -74,7 +80,15 @@ export function AsistenteDosificacion({ inicial }: { inicial: FichaDosificacion 
       ? faltantesPantalla1(f)
       : !construida(p) && p === maxima
         ? [`Pantalla en construcción (sub-fase ${SUBFASE_PENDIENTE[p]}): una operación nueva continúa desde aquí cuando esté lista`]
-        : p === 4
+        : p === 2
+          ? faltantesPantalla2(f)
+          : p === 3
+            ? faltantesPantalla3(f)
+            : p === 6 && !f.solucion?.preparada
+              ? faltantesSolucion(f)
+              : p === 7 && !f.ensayo?.finalizado
+                ? ["Finalice el ensayo con el motivo de parada"]
+                : p === 4
           ? faltantesAnalisis(f)
           : p === 5 && (!d || d.tipo === "pendiente" || d.tipo === "otro_tratamiento")
             ? [d ? `Decisión «${d.tipo === "pendiente" ? "Evaluación pendiente" : "Evaluar otro tratamiento"}»: no habilita el ensayo` : "Registre la decisión de Enología"]
@@ -111,12 +125,16 @@ export function AsistenteDosificacion({ inicial }: { inicial: FichaDosificacion 
           <fieldset disabled={bloqueada && p === 1} className="contents">
             {p === 1 && <Pantalla1 f={f} set={set} />}
           </fieldset>
+          {p === 2 && <Pantalla2 f={f} guardarFicha={guardar} />}
+          {p === 3 && <Pantalla3 f={f} set={set} guardarFicha={guardar} bloqueada={bloqueada} />}
           {p === 4 && <Pantalla4 f={f} guardarFicha={guardar} bloqueada={bloqueada} />}
           {p === 5 && <Pantalla5 f={f} guardarFicha={guardar} bloqueada={bloqueada} />}
-          {p === 8 && <Pantalla8 f={f} guardarFicha={guardar} bloqueada={bloqueada} />}
-          {p === 9 && <Pantalla9 f={f} set={set} guardarFicha={guardar} />}
-          {!construida(p) && <PantallaProximamente f={f} n={p} noAplica={noAplica.includes(p)} />}
-          {bloqueada && [1, 4, 5, 8].includes(p) && <p className="text-xs font-medium text-slate-500">Con la orden enviada a revisión, las pantallas anteriores quedan de solo lectura.</p>}
+          {p === 6 && !noAplica.includes(p) && <Pantalla6 f={f} set={set} guardarFicha={guardar} bloqueada={bloqueada} />}
+          {p === 7 && !noAplica.includes(p) && <Pantalla7 f={f} guardarFicha={guardar} bloqueada={bloqueada} />}
+          {p === 8 && !noAplica.includes(p) && <Pantalla8 f={f} guardarFicha={guardar} bloqueada={bloqueada} />}
+          {p === 9 && !noAplica.includes(p) && <Pantalla9 f={f} set={set} guardarFicha={guardar} />}
+          {(!construida(p) || noAplica.includes(p)) && <PantallaProximamente n={p} noAplica={noAplica.includes(p)} />}
+          {bloqueada && [1, 2, 3, 4, 5, 6, 7, 8].includes(p) && <p className="text-xs font-medium text-slate-500">Con la orden enviada a revisión, las pantallas anteriores quedan de solo lectura{p === 2 ? " (salvo el grupo de pesaje y mezcla, que se exige en la 3c)" : ""}.</p>}
         </PantallaOperacion>
 
         {f.codigo && (

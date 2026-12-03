@@ -1,11 +1,11 @@
 "use client";
 
 import React from "react";
-import { GUIA_DOSIFICACION } from "@/lib/dosificacion/textos";
+import { GUIA_DOSIFICACION, type PantallaGuia } from "@/lib/dosificacion/textos";
 import { VerComoHacerlo } from "@/components/operacion/Basicos";
 
 /** «Ver cómo hacerlo»: el detalle de la actividad en el procedimiento SW DOS 01. */
-export function GuiaDosificacion({ pantalla }: { pantalla: 1 | 4 | 5 | 8 | 9 }) {
+export function GuiaDosificacion({ pantalla }: { pantalla: PantallaGuia }) {
   const g = GUIA_DOSIFICACION[pantalla];
   return (
     <VerComoHacerlo>

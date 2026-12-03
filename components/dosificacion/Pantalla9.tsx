@@ -18,6 +18,8 @@ import {
   revisionVigente,
 } from "@/lib/dosificacion/reglas";
 import { NOTA_CALCULO } from "@/lib/dosificacion/textos";
+import { volumenAcumuladoUl } from "@/lib/dosificacion/calculo";
+import { lecturaDelEnsayo } from "@/lib/dosificacion/ensayo";
 import type { FichaDosificacion } from "@/lib/dosificacion/tipos";
 import { textoFechaHora } from "@/lib/maceracion/tiempo";
 import { faltantesPerfil } from "@/lib/operacion/perfiles";
@@ -57,6 +59,8 @@ export function Pantalla9({ f, set, guardarFicha }: { f: FichaDosificacion; set:
     }
   }
 
+  const elegida = f.seleccion ? f.candidatas.find((x) => x.id === f.seleccion!.candidataId) ?? null : null;
+  const lectura = lecturaDelEnsayo(f, c.dosisGL);
   return (
     <SectionCard title="Calcular la cantidad y autorizar la orden" subtitle="m = d × V con la dosis seleccionada y el volumen confirmado." icon={Calculator}>
       <div className="flex flex-col gap-5">
@@ -65,6 +69,11 @@ export function Pantalla9({ f, set, guardarFicha }: { f: FichaDosificacion; set:
           <Caja etiqueta="Dosis seleccionada (d)">
             {c.dosisGL === null ? "Sin selección de Enología" : `${formatear(c.dosisGL, 2, 2)} g/L`}
             {f.seleccion && <span className="block text-xs font-medium text-slate-500">Ensayo {f.seleccion.informe} · confirmó {f.seleccion.firma.nombre}</span>}
+            {elegida && (
+              <span className="block text-xs font-medium text-slate-500">
+                Confirmación: pH {elegida.ph} · AT {elegida.at} g/L{lectura ? ` · ensayo: pH ${lectura.ph} con ${volumenAcumuladoUl(lectura.n)} µL` : ""}
+              </span>
+            )}
           </Caja>
           <Caja etiqueta="Volumen confirmado de mosto (V)">
             {L(c.volumenL)}
@@ -124,6 +133,13 @@ export function Pantalla9({ f, set, guardarFicha }: { f: FichaDosificacion; set:
             <FormField label="Producto comercial y lote" required ayuda={v.corrector || "Sin corrector en el perfil"}>
               <StyledInput value={f.orden.loteProducto} onChange={(e) => { const t = e.target.value; set((x) => ({ ...x, orden: { ...x.orden, loteProducto: t } })); }} placeholder="Lote del producto que se usará" />
             </FormField>
+          )}
+          {f.solucion?.preparada && f.orden.loteProducto.trim() && f.orden.loteProducto.trim().toLowerCase() !== f.solucion.loteProducto.trim().toLowerCase() && (
+            <div className="sm:col-span-2">
+              <Aviso tono="alerta" titulo="El lote de la orden no es el lote ensayado">
+                El ensayo usó el lote «{f.solucion.loteProducto}» (pantalla 6). Se considera el producto y formulación realmente ensayados: si cambia el corrector, se revisa el ensayo.
+              </Aviso>
+            </div>
           )}
           <Caja etiqueta="Mosto para preparación y receta">
             {c.mostoKg !== null ? `${kg(c.mostoKg)} de mosto (10 kg por kg de ácido)` : c.recetaAutorizada ? "—" : "La ficha no autoriza 10 kg/kg: según receta real"}

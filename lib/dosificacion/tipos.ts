@@ -2,9 +2,8 @@
 // Ficha de Dosificación (una por operación del tanque; DOS-0001).
 // Registros vinculados por el código y el tanque: Parámetros (copia
 // de la versión usada), Ficha, Ensayo, Orden e Incidencias.
-// En esta ronda se construyen las pantallas 1, 4, 5, 8 y 9; las demás
-// (2, 3, 6, 7 y 10–14) llegan en las sub-fases 3b–3d y, por ahora,
-// solo se muestran con los datos DEMO.
+// Pantallas 1–9 construidas (3a y 3b); 10–14 llegan en las sub-fases
+// 3c y 3d y, por ahora, solo se muestran en la barra de progreso.
 // ============================================================
 import type { FirmaHecho } from "@/lib/operacion/incidencias";
 import type { PerfilUsado } from "@/lib/operacion/perfiles";
@@ -51,16 +50,73 @@ export interface LoteOrigen {
   vinculo: "movimientos" | "manual";
 }
 
-/** Pantalla 3 (sub-fase 3b): una toma. */
+/** Pantalla 2: un instrumento, material o condición del puesto (ausente = pendiente). */
+export interface ItemPreparacion {
+  estado: "ok" | "falta";
+  /** Elemento faltante (obligatorio con «Falta»). */
+  comentario: string;
+  por: FirmaHecho;
+  /** ISO */
+  fecha: string;
+  /** Faltante anterior que luego se resolvió (se conserva). */
+  faltaAnterior?: { comentario: string; por: FirmaHecho; fecha: string };
+}
+
+export type PuntoMuestra = "Válvula" | "SUP" | "MED" | "INF";
+
+/** Pantalla 3: una toma (la repetición es otra toma; la anterior se conserva). */
 export interface MuestraDos {
   id: string;
   codigo: string;
-  punto: "Válvula" | "SUP" | "MED" | "INF";
+  punto: PuntoMuestra;
+  /** Profundidad real (alturas) o punto de acceso (válvula). */
   profundidad: string;
   cantidadMl: string;
+  /** Hora real de la toma. */
   fecha: FechaHora;
   responsable: string;
+  /** Criterio de purga aplicado (válvula). */
+  purga?: string;
+  /** Checks de la toma al registrarla. */
+  checks?: Record<string, boolean>;
+  repiteDe?: string;
+  registro?: Digitacion;
 }
+
+/** «Entregar a Laboratorio» (con los checks de cierre). */
+export interface EntregaMuestras {
+  id: string;
+  muestras: string[];
+  accesoCerrado: boolean;
+  rotuladas: boolean;
+  por: FirmaHecho;
+  fecha: string;
+}
+
+/** Laboratorio confirma recepción, condición y hora; marca las muestras no válidas. */
+export interface RecepcionMuestras {
+  id: string;
+  entregaId: string;
+  hora: FechaHora;
+  condicion: string;
+  noValidas: { muestraId: string; motivo: string }[];
+  por: FirmaHecho;
+  fecha: string;
+}
+
+/** Pantalla 7: fila n = n incrementos de 25 µL (n = 0: sin adición). ph vacío = lectura pendiente. */
+export interface FilaEnsayo {
+  n: number;
+  /** Adición realizada (no existe en la fila «Sin adición»). */
+  adicion?: { hora: FechaHora; por: string };
+  ph: string;
+  /** Hora de la lectura estable. */
+  hora: FechaHora;
+  por: string;
+  observacion?: string;
+}
+
+export type TipoFinEnsayo = "objetivo" | "tope" | "revision";
 
 export type PuntoAnalisis = "Válvula" | "SUP" | "MED" | "INF" | "Trabajo";
 
@@ -157,16 +213,32 @@ export interface FichaDosificacion {
     registradoPor: FirmaHecho;
   };
   parametros: { perfil: PerfilUsado | null };
-  /** Pantalla 2 (3b). */
-  preparacion: { checks: Record<string, boolean>; faltante: string; confirmadoPor: Digitacion | null };
-  /** Pantalla 3 (3b). */
-  muestreo: { via: "valvula" | "alturas" | ""; muestras: MuestraDos[]; entrega: (Digitacion & { condicion: string }) | null };
+  /** Pantalla 2 (por id de ITEMS_PREPARACION). */
+  preparacion: { items: Record<string, ItemPreparacion> };
+  /** Pantalla 3. */
+  muestreo: {
+    via: "valvula" | "alturas" | "";
+    /** Checks de la toma en curso (se reinician al entregar). */
+    checks: Record<string, boolean>;
+    muestras: MuestraDos[];
+    entregas: EntregaMuestras[];
+    recepciones: RecepcionMuestras[];
+  };
   analisis: AnalisisDos[];
   decisiones: DecisionDos[];
-  /** Pantalla 6 (3b). */
-  solucion: { loteProducto: string; identificacion: string; responsable: string; vigencia: string; preparada: Digitacion | null } | null;
-  /** Pantalla 7 (3b): fila n = n incrementos de 25 µL. */
-  ensayo: { filas: { n: number; ph: string; hora: FechaHora; por: string }[]; motivoFin: string; finalizado: Digitacion | null } | null;
+  /** Pantalla 6 (uso de laboratorio). */
+  solucion: {
+    loteProducto: string;
+    identificacion: string;
+    responsable: string;
+    vigencia: string;
+    checks: Record<string, boolean>;
+    /** ¿Concentración distinta de 50 % m/v? Sí = revisión del protocolo. */
+    concentracionDistinta: boolean | null;
+    preparada: Digitacion | null;
+  } | null;
+  /** Pantalla 7. */
+  ensayo: { filas: FilaEnsayo[]; tipoFin?: TipoFinEnsayo; motivoFin: string; finalizado: Digitacion | null } | null;
   candidatas: CandidataDos[];
   seleccion: SeleccionDos | null;
   orden: {

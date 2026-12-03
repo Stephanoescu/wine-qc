@@ -4,12 +4,12 @@ import React, { useState } from "react";
 import { ListChecks } from "lucide-react";
 import { ACCIONES, motivoSinRol, puede } from "@/lib/config/permisos";
 import { useActuando, usuarioRegistro } from "@/lib/demo/usuarios";
-import { dosisEquivalente } from "@/lib/dosificacion/calculo";
 import { valorPerfil } from "@/lib/dosificacion/perfil";
 import { NOMBRE_ESTADO_CANDIDATA, agregarCandidata, confirmarSeleccion, dosisPermitidas, estadoCandidata, faltantesCandidata, muestraTrabajo } from "@/lib/dosificacion/reglas";
 import type { CandidataDos, FichaDosificacion } from "@/lib/dosificacion/tipos";
 import { textoFechaHora, textoHora } from "@/lib/maceracion/tiempo";
 import { formatear } from "@/lib/recepcion/validacion";
+import { lecturaDelEnsayo } from "@/lib/dosificacion/ensayo";
 import { useReloj } from "@/lib/use-reloj";
 import { CampoFirma, SIN_FIRMA, aFirmaRol, deFirma } from "@/components/lote/CampoFirma";
 import { CampoFechaHora, Caja, Grilla, localDeISO } from "@/components/operacion/Datos";
@@ -24,7 +24,7 @@ export function Pantalla8({ f, guardarFicha, bloqueada }: { f: FichaDosificacion
   const v = f.parametros.perfil?.valores ?? {};
   const tope = valorPerfil(v, "topeEnsayo");
   const m = muestraTrabajo(f);
-  const ensayadas = (f.ensayo?.filas ?? []).filter((r) => r.n > 0).map((r) => dosisEquivalente(r.n));
+  const ensayadas = dosisPermitidas(f);
   const estados = f.candidatas.map((c) => estadoCandidata(c, v));
   const algunaCumple = f.candidatas.some((c, k) => !c.control && estados[k] === "cumple");
   const sel = f.seleccion;
@@ -41,6 +41,7 @@ export function Pantalla8({ f, guardarFicha, bloqueada }: { f: FichaDosificacion
             <span className="block text-xs font-medium text-slate-500">
               Objetivo: pH {v.phMin || "—"} a {v.phMax || "—"} · AT {v.atMin || "—"} a {v.atMax || "—"} g/L
             </span>
+            {f.ensayo?.motivoFin && <span className="block text-xs font-medium text-slate-500">Fin del ensayo: {f.ensayo.motivoFin}</span>}
           </Caja>
         </Grilla>
 
@@ -66,7 +67,10 @@ export function Pantalla8({ f, guardarFicha, bloqueada }: { f: FichaDosificacion
                       {sel?.candidataId === c.id && <span className="block text-[11px] font-black uppercase text-emerald-800">Seleccionada</span>}
                     </td>
                     <td className="px-3 py-2">{c.control ? "0 g/L" : dosisTexto(c.dosis)}</td>
-                    <td className="px-3 py-2 font-bold text-marine">{c.ph}</td>
+                    <td className="px-3 py-2 font-bold text-marine">
+                      {c.ph}
+                      <PhEnsayo f={f} c={c} />
+                    </td>
                     <td className="px-3 py-2 font-bold text-marine">{c.at}</td>
                     <td className="px-3 py-2 text-slate-600">{textoHora(c.momento)}</td>
                     <td className="px-3 py-2">{c.control ? "—" : c.porcionNueva ? "Sí" : "No"}</td>
@@ -109,10 +113,19 @@ export function Pantalla8({ f, guardarFicha, bloqueada }: { f: FichaDosificacion
   );
 }
 
+/** pH que dio el ensayo (pantalla 7) con la misma dosis, para comparar con la confirmación. */
+function PhEnsayo({ f, c }: { f: FichaDosificacion; c: CandidataDos }) {
+  const d = Number(c.dosis.replace(",", "."));
+  const r = lecturaDelEnsayo(f, c.control ? 0 : Number.isFinite(d) ? d : null);
+  if (!r) return null;
+  const igual = r.ph.replace(",", ".") === c.ph.replace(",", ".");
+  return <span className={`block text-[11px] font-medium ${igual ? "text-slate-500" : "text-amber-800"}`}>ensayo: {r.ph}</span>;
+}
+
 function FormularioCandidata({ f, ensayadas, guardarFicha }: { f: FichaDosificacion; ensayadas: number[]; guardarFicha: (x: FichaDosificacion) => boolean }) {
   const reloj = useReloj();
   const control = !f.candidatas.some((c) => c.control);
-  const opciones = (ensayadas.length ? ensayadas : dosisPermitidas(f)).filter((x) => dosisPermitidas(f).some((y) => Math.abs(x - y) < 1e-9));
+  const opciones = ensayadas;
   const [d, setD] = useState({ dosis: "", ph: "", at: "", momento: "", porcionNueva: false });
   const [error, setError] = useState<string | null>(null);
   const datos: Omit<CandidataDos, "id" | "registro"> = { control, ...d, momento: d.momento || reloj };
@@ -134,10 +147,10 @@ function FormularioCandidata({ f, ensayadas, guardarFicha }: { f: FichaDosificac
       <p className="text-sm font-bold text-marine-light">{control ? "Control sin ácido (dosis 0 g/L)" : "Agregar dosis candidata"}</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
         {!control && (
-          <FormField label="Dosis del ensayo (g/L)" required>
+          <FormField label="Dosis del ensayo (g/L)" required ayuda="Solo las dosis alcanzadas en el ensayo (pantalla 7), dentro del tope">
             <select aria-label="Dosis candidata" value={d.dosis} onChange={(e) => setD((x) => ({ ...x, dosis: e.target.value }))} className={`${inputBaseClasses} py-2!`}>
               <option value="" disabled>
-                {opciones.length ? "Elija la dosis…" : "Sin tope de ensayo aprobado"}
+                {opciones.length ? "Elija la dosis…" : "Sin dosis alcanzadas en el ensayo"}
               </option>
               {opciones.map((x) => (
                 <option key={x} value={String(x)}>

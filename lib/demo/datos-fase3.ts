@@ -2,21 +2,26 @@
 // Datos de demostración de Dosificación (Fase 3, pantallas clave):
 // - PD-001 v1 aprobado: pH 3,00–3,40 (referencia de la fuente) y el
 //   resto de los parámetros FICTICIOS, marcados «DEMO — valores ficticios».
-// - DOS-0001: T-03 con DEMO-007/008/009 (1 500 L), pH 3,52 → Revisar
-//   acidificación → ensayo → 0,75 g/L → 1 125 g = 1,125 kg, revisada por
-//   Calidad y autorizada por Enología (hecho ayer).
-// - DOS-0002: T-01 (DEMO-006, en maceración), con tanque, materiales y
-//   muestras listos y detenida en el análisis, para probar las pantallas.
+// - DOS-0001: T-03 con DEMO-007/008/009 (1 500 L): materiales y puesto,
+//   tomas SUP/MED/INF, pH 3,52 → Revisar acidificación → ensayo → solución
+//   SOL-50-001 → incrementos hasta 1,00 g/L (objetivo 3,35 alcanzado) →
+//   0,75 g/L → 1 125 g = 1,125 kg, revisada por Calidad y autorizada por
+//   Enología (hecho ayer).
+// - DOS-0002: T-01 (DEMO-006, en maceración), solo con el tanque
+//   identificado y detenida en la pantalla 2, para probar 2 → 7 a mano.
 // Se arman con las mismas reglas del módulo.
 // ============================================================
 import type { Resultado } from "@/lib/almacen/local";
 import type { Rol } from "@/lib/config/roles";
 import { guardarDosificacion, getDosificacion } from "@/lib/dosificacion/almacen";
-import { agregarAnalisis, agregarCandidata, autorizarOrden, confirmarSeleccion, enviarARevision, estadoDerivado, fichaNueva, lotesDelTanque, registrarDecision, revisarCalculo } from "@/lib/dosificacion/reglas";
-import { CHECKS_PREPARACION } from "@/lib/dosificacion/textos";
+import { finalizarEnsayo, guardarLectura, lecturaDelEnsayo, prepararSolucion, registrarAdicion } from "@/lib/dosificacion/ensayo";
+import { elegirVia, entregarMuestras, marcarItem, recibirMuestras, registrarToma } from "@/lib/dosificacion/muestreo";
+import { agregarAnalisis, agregarCandidata, autorizarOrden, confirmarSeleccion, enviarARevision, estadoDerivado, fichaNueva, lotesDelTanque, muestraTrabajo, registrarDecision, revisarCalculo } from "@/lib/dosificacion/reglas";
+import { CHECKS_SOLUCION, ITEMS_PREPARACION, type GrupoPreparacion } from "@/lib/dosificacion/textos";
 import type { AnalisisDos, FichaDosificacion } from "@/lib/dosificacion/tipos";
 import { aISO, sumarMinutos, type FechaHora } from "@/lib/maceracion/tiempo";
 import { getMovimientos } from "@/lib/movimientos/almacen";
+import { formatear } from "@/lib/recepcion/validacion";
 import type { FirmaHecho } from "@/lib/operacion/incidencias";
 import { getPerfiles, guardarPerfiles, usarPerfil, type PerfilParametros } from "@/lib/operacion/perfiles";
 import type { LoteV2 } from "@/lib/recepcion/tipos";
@@ -52,7 +57,17 @@ export function perfilDosificacionDemo(ahora: string, vigenteDesde: string): "cr
       atMin: "5,5",
       atMax: "7,5",
       metodoAT: `Titulación con NaOH 0,1 N hasta pH 8,2 (${MARCA})`,
-      muestreo: `Por alturas: SUP 1/6, MED 1/2 e INF 5/6 de la altura; 250 mL por punto (${MARCA})`,
+      muestreo: `Por alturas: SUP 1/6, MED 1/2 e INF 5/6 de la profundidad del líquido; 250 mL por punto. La válvula lateral queda autorizada para tanques sin sólidos en suspensión (${MARCA})`,
+      viaValvula: "Sí",
+      puntoValvula: `Válvula lateral de toma de muestras (${MARCA})`,
+      criterioPurga: `Descartar el líquido retenido hasta que salga mosto del tanque, con un mínimo de 500 mL (${MARCA})`,
+      viaAlturas: "Sí",
+      profSup: "1/6 de la profundidad del líquido, desde la superficie",
+      profMed: "1/2 de la profundidad del líquido",
+      profInf: "5/6 de la profundidad del líquido (no es el sedimento del fondo)",
+      volumenMuestraMl: "250",
+      mezclaPrevia: "No",
+      entregaMuestras: `Frascos cerrados y rotulados, refrigerados, entregados a Laboratorio dentro de 30 min (${MARCA})`,
       homogeneidadPh: "0,05",
       homogeneidadAt: "0,3",
       topeEnsayo: "2,00",
@@ -77,21 +92,15 @@ export function perfilDosificacionDemo(ahora: string, vigenteDesde: string): "cr
   return "creado";
 }
 
-/** Tanque, materiales y muestras (pantallas 1–3) de una operación DEMO. */
-function base(o: { id: string; tanqueId: string; volumenL: string; inicio: FechaHora; via: "alturas" | "valvula"; codigoBase: string; lote: LoteV2 }): FichaDosificacion | string {
+/** Tanque identificado (pantalla 1) de una operación DEMO. */
+function base(o: { id: string; tanqueId: string; volumenL: string; inicio: FechaHora; lote: LoteV2 }): FichaDosificacion | string {
   const perfil = getPerfiles().find((p) => p.id === ID_PERFIL_DOS_DEMO);
   if (!perfil) return "Sin el perfil PD-001 DEMO";
-  const t = (min: number) => sumarMinutos(o.inicio, min);
-  const iso = (min: number) => aISO(t(min));
+  const iso = (min: number) => aISO(sumarMinutos(o.inicio, min));
   const hasta = iso(0);
   const lotes = lotesDelTanque(o.tanqueId, getMovimientos().filter((m) => m.fecha <= hasta));
   if (!lotes.length) return "El tanque no tiene lotes en los movimientos";
   const f = fichaNueva(hecho("demo-operario", "Operario/a"), o.inicio.slice(0, 10), iso(0));
-  const operario = usuario("demo-operario").nombre;
-  const muestras =
-    o.via === "alturas"
-      ? (["SUP", "MED", "INF"] as const).map((punto, k) => ({ id: `${o.id}-m${k + 1}`, codigo: `${o.codigoBase}-M${k + 1}`, punto, profundidad: ["1/6 de la altura", "1/2 de la altura", "5/6 de la altura"][k], cantidadMl: "250", fecha: t(20 + k * 5), responsable: operario }))
-      : [{ id: `${o.id}-m1`, codigo: `${o.codigoBase}-M1`, punto: "Válvula" as const, profundidad: "", cantidadMl: "250", fecha: t(20), responsable: operario }];
   return {
     ...f,
     id: o.id,
@@ -111,19 +120,45 @@ function base(o: { id: string; tanqueId: string; volumenL: string; inicio: Fecha
       metodoVolumen: `Regla del tanque (${MARCA})`,
     },
     parametros: { perfil: usarPerfil(perfil, iso(0)) },
-    preparacion: { checks: Object.fromEntries(CHECKS_PREPARACION.map((c) => [c.id, true])), faltante: "", confirmadoPor: { por: hecho("demo-laboratorio", "Laboratorio"), fecha: iso(10) } },
-    muestreo: { via: o.via, muestras, entrega: { por: hecho("demo-laboratorio", "Laboratorio"), fecha: iso(40), condicion: `Recibidas rotuladas y refrigeradas (${MARCA})` } },
   };
+}
+
+const QUIEN_CONFIRMA: Record<string, [string, Rol]> = {
+  puestoDos: ["demo-produccion", "Producción/Planta"],
+  materialesDos: ["demo-operario", "Operario/a"],
+  instrumentosDos: ["demo-laboratorio", "Laboratorio"],
+};
+
+/** Marca «ok» los ítems de un grupo con el rol que corresponde a cada uno. */
+function confirmarGrupo(f: FichaDosificacion, g: GrupoPreparacion, fecha: string): FichaDosificacion {
+  return ITEMS_PREPARACION.filter((i) => i.grupo === g).reduce((x, i) => marcarItem(x, i.id, { estado: "ok" }, hecho(...QUIEN_CONFIRMA[i.confirma]), fecha), f);
 }
 
 /** DOS-0001 completa hasta la orden autorizada (pH 3,52 → 0,75 g/L × 1 500 L = 1 125 g). */
 function dos0001(inicio: FechaHora, lote: LoteV2): FichaDosificacion | string {
-  const b = base({ id: "demo-dos-0001", tanqueId: "demo-tanque-t03", volumenL: "1500", inicio, via: "alturas", codigoBase: "DOS-0001", lote });
+  const b = base({ id: "demo-dos-0001", tanqueId: "demo-tanque-t03", volumenL: "1500", inicio, lote });
   if (typeof b === "string") return b;
-  let f = b;
+  let f: FichaDosificacion = { ...b, codigo: "DOS-0001" };
   const iso = (min: number) => aISO(sumarMinutos(inicio, min));
   const t = (min: number) => sumarMinutos(inicio, min);
   const lab = hecho("demo-laboratorio", "Laboratorio");
+  const ope = hecho("demo-operario", "Operario/a");
+
+  // Pantalla 2: puesto (Producción), materiales (operario) e instrumentos (Laboratorio)
+  f = confirmarGrupo(f, "puesto", iso(5));
+  f = confirmarGrupo(f, "muestreo", iso(10));
+
+  // Pantalla 3: por alturas, SUP/MED/INF con 250 mL; entrega y recepción
+  f = elegirVia(f, "alturas");
+  f = { ...f, muestreo: { ...f.muestreo, checks: { sinMovimientos: true, accesoSuperior: true, muestreadorCerrado: true } } };
+  const prof = ["≈ 1/6 de la profundidad del líquido", "≈ 1/2 de la profundidad del líquido", "≈ 5/6 de la profundidad del líquido"];
+  (["SUP", "MED", "INF"] as const).forEach((punto, k) => {
+    f = registrarToma(f, { punto, profundidad: `${prof[k]} (${MARCA})`, cantidadMl: "250", fecha: t(20 + k * 5) }, ope, iso(20 + k * 5));
+  });
+  f = entregarMuestras(f, { accesoCerrado: true, rotuladas: true }, ope, iso(35));
+  f = recibirMuestras(f, { hora: t(40), condicion: `Recibidas rotuladas y refrigeradas, sin pérdida de identidad (${MARCA})`, noValidas: [] }, lab, iso(40));
+
+  // Pantalla 4
   const an = (muestra: string, punto: AnalisisDos["punto"], ph: string, at: string, min: number) => {
     f = agregarAnalisis(
       f,
@@ -136,29 +171,63 @@ function dos0001(inicio: FechaHora, lote: LoteV2): FichaDosificacion | string {
   an("DOS-0001-M2", "MED", "3,52", "6,0", 82);
   an("DOS-0001-M3", "INF", "3,53", "6,0", 84);
   an("DOS-0001-MT", "Trabajo", "3,52", "6,0", 90);
+
+  // Pantalla 5
   f = registrarDecision(f, {
     tipo: "ensayo",
     motivo: `pH 3,52 sobre el intervalo 3,00–3,40; AT 6,0 g/L dentro de sus límites; sin adiciones previas en T-03 (${MARCA}).`,
     siguienteAccion: "Preparar la solución y realizar el ensayo por incrementos",
     firma: firma("demo-enologia", "Enología", iso(110)),
   });
-  f = { ...f, solucion: { loteProducto: `LT-ACT-2026 (${MARCA})`, identificacion: "SOL-50-001 (DEMO)", responsable: usuario("demo-laboratorio").nombre, vigencia: "Uso del día (DEMO)", preparada: { por: lab, fecha: iso(125) } } };
-  const ph = ["3,52", "3,47", "3,41", "3,36", "3,31"];
-  f = { ...f, ensayo: { filas: ph.map((p, n) => ({ n, ph: p, hora: t(140 + n * 5), por: lab.nombre })), motivoFin: `Se alcanzó el objetivo de pH 3,35 (${MARCA})`, finalizado: { por: lab, fecha: iso(165) } } };
-  const cand = (control: boolean, dosis: string, phc: string, at: string) => {
-    f = agregarCandidata(f, { control, dosis, ph: phc, at, momento: t(200), porcionNueva: !control }, lab, iso(200));
+
+  // Pantalla 6: materiales del ensayo y solución al 50 % m/v
+  f = confirmarGrupo(f, "ensayo", iso(115));
+  f = {
+    ...f,
+    solucion: {
+      loteProducto: `LT-ACT-2026 (${MARCA})`,
+      identificacion: "SOL-50-001 (DEMO)",
+      responsable: usuario("demo-laboratorio").nombre,
+      vigencia: "Uso del día (DEMO)",
+      checks: Object.fromEntries(CHECKS_SOLUCION.map((c) => [c.id, true])),
+      concentracionDistinta: false,
+      preparada: null,
+    },
   };
-  cand(true, "0", "3,52", "6,0");
-  cand(false, "0,50", "3,42", "6,4");
-  cand(false, "0,75", "3,37", "6,7");
-  cand(false, "1,00", "3,31", "7,0");
+  f = prepararSolucion(f, lab, iso(125));
+
+  // Pantalla 7: pH inicial y 4 adiciones de 25 µL hasta alcanzar el objetivo 3,35
+  const ph = ["3,52", "3,47", "3,41", "3,36", "3,31"];
+  f = guardarLectura(f, { ph: ph[0], hora: t(140) }, lab);
+  for (let n = 1; n < ph.length; n++) {
+    f = registrarAdicion(f, { hora: t(140 + n * 5 - 3) }, lab);
+    f = guardarLectura(f, { ph: ph[n], hora: t(140 + n * 5) }, lab);
+  }
+  f = finalizarEnsayo(f, { tipo: "objetivo", detalle: "" }, lab, iso(162));
+
+  // Pantalla 8: el pH de cada confirmación es la lectura del ensayo con esa dosis (el control, la de
+  // «Sin adición»); la AT sale de la muestra de trabajo (control) y de las confirmaciones DEMO.
+  const mt = muestraTrabajo(f)!;
+  const cand = (dosisGL: number, at: string) => {
+    const control = dosisGL === 0;
+    const ph = lecturaDelEnsayo(f, dosisGL)!.ph;
+    f = agregarCandidata(f, { control, dosis: control ? "0" : formatear(dosisGL, 2, 2), ph, at, momento: t(200), porcionNueva: !control }, lab, iso(200));
+  };
+  cand(0, mt.at);
+  cand(0.5, "6,4");
+  cand(0.75, "6,7");
+  cand(1, "7,0");
   const elegida = f.candidatas.find((c) => c.dosis === "0,75")!;
+  const alta = f.candidatas.find((c) => c.dosis === "1,00")!;
+  const v = f.parametros.perfil!.valores;
   f = confirmarSeleccion(f, {
     candidataId: elegida.id,
     informe: `INF-ENS-DOS-0001 (${MARCA})`,
-    motivo: `Cumple pH y AT; 1,00 g/L también cumple pero no es necesaria. La app no elige por el pH más bajo (${MARCA}).`,
+    motivo: `0,75 g/L deja pH ${elegida.ph} y AT ${elegida.at} g/L: cumple el intervalo ${v.phMin}–${v.phMax} y la AT ${v.atMin}–${v.atMax} g/L, aunque no alcanza el objetivo de trabajo pH ${v.phObjetivo}. Se prefiere la menor dosis que cumple; 1,00 g/L (pH ${alta.ph}) alcanza el objetivo pero agrega más ácido. La app no elige por el pH más bajo (${MARCA}).`,
     firma: firma("demo-enologia", "Enología", iso(230)),
   });
+
+  // Pantalla 9
   f = { ...f, orden: { ...f.orden, loteProducto: `LT-ACT-2026 (${MARCA})` } };
   f = enviarARevision(f, hecho("demo-enologia", "Enología"), iso(240));
   f = revisarCalculo(f, { firma: firma("demo-calidad", "Calidad", iso(250)), nota: "Dosis, unidades, volumen y masa conformes; sin adiciones previas (DEMO)" });
@@ -166,18 +235,18 @@ function dos0001(inicio: FechaHora, lote: LoteV2): FichaDosificacion | string {
   return { ...f, pantalla: 9, estado: estadoDerivado(f) };
 }
 
-/** DOS-0002: lista para el análisis (pantalla 4). */
+/** DOS-0002: solo el tanque identificado; continúa en la pantalla 2 (materiales). */
 function dos0002(inicio: FechaHora, lote: LoteV2): FichaDosificacion | string {
-  const b = base({ id: "demo-dos-0002", tanqueId: "demo-tanque-t01", volumenL: "550", inicio, via: "valvula", codigoBase: "DOS-0002", lote });
+  const b = base({ id: "demo-dos-0002", tanqueId: "demo-tanque-t01", volumenL: "550", inicio, lote });
   if (typeof b === "string") return b;
-  return { ...b, pantalla: 4, estado: estadoDerivado(b) };
+  return { ...b, pantalla: 2, estado: estadoDerivado(b) };
 }
 
 export function dosificacionesDemo(o: { inicio0001: FechaHora; inicio0002: FechaHora; lote0001: LoteV2; lote0002: LoteV2 }): Resultado & { creadas?: number } {
   let creadas = 0;
   const pasos: [string, () => FichaDosificacion | string, FechaHora][] = [
     ["demo-dos-0001", () => dos0001(o.inicio0001, o.lote0001), sumarMinutos(o.inicio0001, 260)],
-    ["demo-dos-0002", () => dos0002(o.inicio0002, o.lote0002), sumarMinutos(o.inicio0002, 40)],
+    ["demo-dos-0002", () => dos0002(o.inicio0002, o.lote0002), sumarMinutos(o.inicio0002, 5)],
   ];
   for (const [id, armar, fin] of pasos) {
     if (getDosificacion(id)) continue;

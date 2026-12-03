@@ -12,7 +12,9 @@ import { faltantesPerfil } from "@/lib/operacion/perfiles";
 import { nuevoId } from "@/lib/recepcion/borrador";
 import { redondear, validarNumero } from "@/lib/recepcion/validacion";
 import type { FirmaRol } from "@/lib/trituracion/tipos";
-import { aKg, dosisDelEnsayo, masaGramos, mostoPreparacionKg } from "./calculo";
+import { aKg, masaGramos, mostoPreparacionKg } from "./calculo";
+import { dosisAlcanzadas } from "./ensayo";
+import { faltantesPantalla2, faltantesPantalla3 } from "./muestreo";
 import { PERFIL_DOSIFICACION, valorPerfil } from "./perfil";
 import { SUGERENCIAS, type ClaveSugerencia } from "./textos";
 import type {
@@ -51,8 +53,8 @@ export function fichaNueva(registradoPor: FirmaHecho, hoy: string, ahora: string
       registradoPor,
     },
     parametros: { perfil: null },
-    preparacion: { checks: {}, faltante: "", confirmadoPor: null },
-    muestreo: { via: "", muestras: [], entrega: null },
+    preparacion: { items: {} },
+    muestreo: { via: "", checks: {}, muestras: [], entregas: [], recepciones: [] },
     analisis: [],
     decisiones: [],
     solucion: null,
@@ -243,20 +245,21 @@ export function estadoCandidata(c: Pick<CandidataDos, "ph" | "at">, valores: Rec
   return ph >= phMin && ph <= phMax && at >= atMin && at <= atMax ? "cumple" : "no_cumple";
 }
 
-/** Dosis que se pueden ensayar (múltiplos de 0,25 g/L hasta el tope del perfil). */
+/** Dosis candidatas: solo las alcanzadas en el ensayo (con lectura) y dentro del tope del perfil. */
 export function dosisPermitidas(f: FichaDosificacion): number[] {
-  return dosisDelEnsayo(valorPerfil(f.parametros.perfil?.valores ?? {}, "topeEnsayo"));
+  return dosisAlcanzadas(f);
 }
 
 export function faltantesCandidata(f: FichaDosificacion, c: Pick<CandidataDos, "control" | "dosis" | "ph" | "at" | "momento" | "porcionNueva">): string[] {
   const r: string[] = [];
   if (ultimaDecision(f)?.tipo !== "ensayo") r.push("Enología no autorizó el ensayo");
+  if (!f.ensayo?.finalizado) r.push("Finalice el ensayo por incrementos (pantalla 7)");
   if (f.seleccion) r.push("La selección ya está confirmada");
   if (!c.control && !f.candidatas.some((x) => x.control)) r.push("Registre primero el control sin ácido");
   if (c.control && f.candidatas.some((x) => x.control)) r.push("El control sin ácido ya está registrado");
   if (!c.control) {
     const d = num(c.dosis);
-    if (d === null || !dosisPermitidas(f).some((x) => Math.abs(x - d) < 1e-9)) r.push("Elija una dosis del ensayo dentro del tope autorizado");
+    if (d === null || !dosisPermitidas(f).some((x) => Math.abs(x - d) < 1e-9)) r.push("Elija una dosis alcanzada en el ensayo (con lectura) dentro del tope autorizado");
     if (!c.porcionNueva) r.push("Confirme que es una porción nueva de 50 mL");
   }
   if (validarNumero(c.ph, { min: 0, max: 14 }).valor === null) r.push("pH");
@@ -395,8 +398,8 @@ export function pantallasNoAplica(f: FichaDosificacion): number[] {
 /** Última pantalla a la que se puede llegar con lo registrado. */
 export function pantallaMaxima(f: FichaDosificacion): number {
   if (faltantesPantalla1(f).length) return 1;
-  if (!f.preparacion.confirmadoPor) return 2;
-  if (!f.muestreo.entrega) return 3;
+  if (faltantesPantalla2(f).length) return 2;
+  if (faltantesPantalla3(f).length) return 3;
   if (faltantesAnalisis(f).length) return 4;
   const d = ultimaDecision(f);
   if (!d || d.tipo === "pendiente" || d.tipo === "otro_tratamiento") return 5;

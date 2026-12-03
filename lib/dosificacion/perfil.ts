@@ -28,6 +28,16 @@ export const PERFIL_DOSIFICACION: DefinicionPerfil = {
     { clave: "atMax", etiqueta: "AT máxima", tipo: "numero", unidad: "g/L", requerido: true, ayuda: "g/L como ácido tartárico" },
     { clave: "metodoAT", etiqueta: "Método y punto final de titulación de AT", tipo: "texto", requerido: true },
     { clave: "muestreo", etiqueta: "Muestreo inicial y posterior (ruta, puntos y profundidades)", tipo: "texto", requerido: true },
+    { clave: "viaValvula", etiqueta: "¿Muestreo por válvula autorizado?", tipo: "sino", requerido: true, ayuda: "Ruta A: válvula habilitada y representativa" },
+    { clave: "puntoValvula", etiqueta: "Válvula: punto de acceso aprobado", tipo: "texto", requerido: false, ayuda: "Obligatorio si la válvula está autorizada" },
+    { clave: "criterioPurga", etiqueta: "Válvula: criterio de purga", tipo: "texto", requerido: false, ayuda: "Obligatorio si la válvula está autorizada; la purga no forma parte de la muestra" },
+    { clave: "viaAlturas", etiqueta: "¿Muestreo por alturas autorizado?", tipo: "sino", requerido: true, ayuda: "Ruta B: inmersión por alturas" },
+    { clave: "profSup", etiqueta: "Alturas: profundidad aprobada SUP", tipo: "texto", requerido: false, ayuda: "Vacío = punto no previsto. Referencia desde la superficie: 1/6 de la profundidad del líquido" },
+    { clave: "profMed", etiqueta: "Alturas: profundidad aprobada MED", tipo: "texto", requerido: false, ayuda: "Vacío = punto no previsto. Referencia: 1/2" },
+    { clave: "profInf", etiqueta: "Alturas: profundidad aprobada INF", tipo: "texto", requerido: false, ayuda: "Vacío = punto no previsto. Referencia: 5/6; no es el sedimento del fondo" },
+    { clave: "volumenMuestraMl", etiqueta: "Cantidad de muestra solicitada por Laboratorio (por punto)", tipo: "numero", unidad: "mL", requerido: true, min: 1 },
+    { clave: "mezclaPrevia", etiqueta: "¿El muestreo requiere mezcla previa?", tipo: "sino", requerido: true },
+    { clave: "entregaMuestras", etiqueta: "Condición y plazo de entrega a Laboratorio", tipo: "texto", requerido: true },
     { clave: "homogeneidadPh", etiqueta: "Homogeneidad: diferencia máxima de pH entre puntos", tipo: "numero", unidad: "pH", requerido: true },
     { clave: "homogeneidadAt", etiqueta: "Homogeneidad: diferencia máxima de AT entre puntos", tipo: "numero", unidad: "g/L", requerido: true },
     { clave: "topeEnsayo", etiqueta: "Tope autorizado del ensayo", tipo: "numero", unidad: "g/L", requerido: true, ayuda: "La serie hasta 2,00 g/L del procedimiento no es un límite legal universal" },
@@ -49,6 +59,10 @@ export const PERFIL_DOSIFICACION: DefinicionPerfil = {
     const ai = n(v.atMin);
     const aa = n(v.atMax);
     if (ai !== null && aa !== null && ai > aa) e.push("La AT mínima no puede superar la máxima");
+    if (v.viaValvula === "No" && v.viaAlturas === "No") e.push("Autorice al menos una vía de muestreo");
+    if (v.viaValvula === "Sí" && !(v.puntoValvula ?? "").trim()) e.push("Indique el punto de acceso de la válvula");
+    if (v.viaValvula === "Sí" && !(v.criterioPurga ?? "").trim()) e.push("Indique el criterio de purga de la válvula");
+    if (v.viaAlturas === "Sí" && ["profSup", "profMed", "profInf"].filter((k) => (v[k] ?? "").trim()).length < 2) e.push("Por alturas: indique al menos dos profundidades (SUP, MED o INF)");
     const tope = n(v.topeEnsayo);
     if (tope !== null && tope <= 0) e.push("El tope del ensayo debe ser positivo");
     return e;
