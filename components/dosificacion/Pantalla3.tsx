@@ -214,7 +214,7 @@ export function Pantalla3({ f, set, guardarFicha, bloqueada }: { f: FichaDosific
   );
 }
 
-function FilaPunto({ f, punto, puedeTomar, onRegistrar }: { f: FichaDosificacion; punto: PuntoMuestra; puedeTomar: boolean; onRegistrar: (d: { punto: PuntoMuestra; profundidad: string; cantidadMl: string; fecha: string; purga?: string }) => boolean }) {
+export function FilaPunto({ f, punto, puedeTomar, onRegistrar }: { f: FichaDosificacion; punto: PuntoMuestra; puedeTomar: boolean; onRegistrar: (d: { punto: PuntoMuestra; profundidad: string; cantidadMl: string; fecha: string; purga?: string }) => boolean }) {
   const reloj = useReloj();
   const plan = planMuestreo(f);
   const valvula = punto === "Válvula";
@@ -270,7 +270,7 @@ function FilaPunto({ f, punto, puedeTomar, onRegistrar }: { f: FichaDosificacion
   );
 }
 
-function ListaTomas({ f, tomas }: { f: FichaDosificacion; tomas: MuestraDos[] }) {
+export function ListaTomas({ f, tomas }: { f: FichaDosificacion; tomas: MuestraDos[] }) {
   return (
     <ul className="flex flex-col divide-y divide-slate-100 rounded-lg border border-slate-100">
       {tomas.map((m) => {
@@ -294,7 +294,7 @@ function ListaTomas({ f, tomas }: { f: FichaDosificacion; tomas: MuestraDos[] })
   );
 }
 
-function Entrega({ f, puede, onEntregar }: { f: FichaDosificacion; puede: boolean; onEntregar: (c: { accesoCerrado: boolean; rotuladas: boolean }) => boolean }) {
+export function Entrega({ f, puede, onEntregar }: { f: FichaDosificacion; puede: boolean; onEntregar: (c: { accesoCerrado: boolean; rotuladas: boolean }) => boolean }) {
   const [c, setC] = useState({ accesoCerrado: false, rotuladas: false });
   const falta = faltantesEntrega(f, c);
   return (
@@ -317,7 +317,7 @@ function Entrega({ f, puede, onEntregar }: { f: FichaDosificacion; puede: boolea
   );
 }
 
-function Recepcion({ f, puede, onRecibir }: { f: FichaDosificacion; puede: boolean; onRecibir: (d: { hora: string; condicion: string; noValidas: { muestraId: string; motivo: string }[] }) => boolean }) {
+export function Recepcion({ f, puede, onRecibir }: { f: FichaDosificacion; puede: boolean; onRecibir: (d: { hora: string; condicion: string; noValidas: { muestraId: string; motivo: string }[] }) => boolean }) {
   const reloj = useReloj();
   const e = entregaPendiente(f)!;
   const muestras = e.muestras.map((id) => f.muestreo.muestras.find((m) => m.id === id)).filter((m): m is MuestraDos => !!m);

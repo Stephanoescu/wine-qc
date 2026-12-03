@@ -246,8 +246,45 @@ Implementa todo lo que piden ambos.
   - **Pantalla 7:** fila «Sin adición»; adiciones de 25 µL de una en una; se detiene sola al alcanzar el pH objetivo o el tope; «Finalizar ensayo» con motivo.
   - **Pantalla 8:** solo acepta dosis alcanzadas en el ensayo.
   - **DEMO:** DOS-0002 empieza en la pantalla 2.
-- **3c:** pantallas 9–11 (orden, pesaje, incorporación).
-- **3d:** pantallas 12–14 (mezcla, control posterior, cierre, informe, edición e historial).
+- **3c (hecha, 2026-12-02):** pantallas 10 a 14, en dos bloques (10–12 y 13–14); la 3d prevista quedó incluida.
+  - **Perfil PD:** dos campos obligatorios nuevos, «Tiempo de mezcla» y «Espera del control posterior» (minutos). La DEMO se recarga.
+  - **Pantalla 10:**
+    - el pesaje exige el grupo «pesaje y mezcla» de la pantalla 2 y la orden autorizada;
+    - la diferencia con lo autorizado se compara con la tolerancia del perfil;
+    - un pesaje fuera de tolerancia bloquea la preparación: se registra uno nuevo y el anterior se conserva;
+    - el revisor es otra persona (Producción o Calidad);
+    - mosto = peso real revisado × 10, solo si ficha y orden lo autorizan; los litros solo se muestran con la densidad medida por Laboratorio.
+  - **Pantalla 11:**
+    - verificación del operario más un revisor distinto;
+    - inicio, interrupciones en g de ácido o en kg de preparación (con incidencia) y reanudación;
+    - el fin se confirma una sola vez.
+    - Sin interrupciones, la conciliación es automática (= peso real). Con interrupciones, Enología concilia en g y da una disposición por cada interrupción; si la cantidad es incierta, el flujo no avanza.
+  - **Pantalla 12:**
+    - Producción registra el ciclo (equipo, inicio, fin y duración frente al tiempo del perfil).
+    - Una falla abre una incidencia y deja la mezcla «Pendiente de evaluación»; un ciclo adicional requiere la instrucción de Enología.
+    - Hora del control = fin de la mezcla + la espera del perfil.
+  - **Pantalla 13:**
+    - muestras MPn por la misma vía y los mismos puntos del plan, con las reglas de toma, entrega y recepción de la pantalla 3 y los análisis de la 4;
+    - tabla inicial · posterior · objetivo;
+    - «Cumple» = pH y AT dentro del intervalo y homogeneidad conforme; el objetivo 3,35 es informativo.
+    - «Autorizar continuación» solo si todo cumple y no hay incidencias abiertas; si no, solo «Retener» (con «Solicitar evaluación» e incidencia).
+  - **Pantalla 14:**
+    - resumen final («No aplica» o «Pendiente», nunca 0);
+    - condición final (Producción) y cierre firmado por Enología con la siguiente etapa;
+    - una operación retenida se cierra «Retenida para evaluación» si no hay incidencias abiertas, y ofrece «Nueva operación vinculada»;
+    - «Editar información» (Calidad o Enología, con motivo): una corrección recalcula la conciliación automática y anula el cierre firmado;
+    - «Ver historial» con la línea de tiempo;
+    - informe imprimible en `/dosificacion/[id]/informe`, más CSV de resultados e incidencias.
+  - **Historial de adiciones del tanque:**
+    - en las pantallas 1, 5 y 9 aparece como «Adiciones anteriores a esta operación»: solo otras operaciones del tanque incorporadas antes de abrir esta, más las órdenes autorizadas sin incorporar;
+    - en la pantalla 14 y en el informe aparece como «Historial de adiciones del tanque», que incluye la incorporación de la propia operación.
+  - **Pantalla 9:** el aviso de la orden autorizada depende del estado:
+    - «continúa con el pesaje» solo antes de pesar;
+    - «Orden en ejecución · estado», con enlace a la pantalla en curso;
+    - «Orden ejecutada y operación cerrada», con enlace al cierre.
+  - **DEMO:**
+    - DOS-0001 llega al cierre: 1 127 g, 11,27 kg de mosto, incorporación sin interrupciones, remontado de 20 min, MP1–MP3 con pH 3,37/3,36/3,35, continuación y cierre.
+    - DOS-0003 (T-02) se cierra «Sin corrección»: pantallas 6–13 No aplica.
 
 ---
 

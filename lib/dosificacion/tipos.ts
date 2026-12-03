@@ -2,9 +2,10 @@
 // Ficha de Dosificación (una por operación del tanque; DOS-0001).
 // Registros vinculados por el código y el tanque: Parámetros (copia
 // de la versión usada), Ficha, Ensayo, Orden e Incidencias.
-// Pantallas 1–9 construidas (3a y 3b); 10–14 llegan en las sub-fases
-// 3c y 3d y, por ahora, solo se muestran en la barra de progreso.
+// Pantallas 1–9 (sub-fases 3a y 3b) y 10–14 (3c): pesaje y preparación,
+// incorporación, mezcla, control posterior y cierre.
 // ============================================================
+import type { Enmienda } from "@/lib/operacion/enmiendas";
 import type { FirmaHecho } from "@/lib/operacion/incidencias";
 import type { PerfilUsado } from "@/lib/operacion/perfiles";
 import type { FirmaRol } from "@/lib/trituracion/tipos";
@@ -20,7 +21,17 @@ export type EstadoDosificacion =
   | "dosis_seleccionada"
   | "orden_en_revision"
   | "orden_revisada"
-  | "orden_autorizada";
+  | "orden_autorizada"
+  | "preparacion_lista"
+  | "en_incorporacion"
+  | "conciliacion_pendiente"
+  | "incorporada"
+  | "mezcla_pendiente_evaluacion"
+  | "mezcla_registrada"
+  | "control_posterior"
+  | "retenida"
+  | "continuacion_autorizada"
+  | "cerrada";
 
 export const NOMBRE_ESTADO_DOSIFICACION: Record<EstadoDosificacion, string> = {
   borrador: "Borrador",
@@ -33,6 +44,16 @@ export const NOMBRE_ESTADO_DOSIFICACION: Record<EstadoDosificacion, string> = {
   orden_en_revision: "Orden en revisión",
   orden_revisada: "Orden revisada",
   orden_autorizada: "Orden autorizada",
+  preparacion_lista: "Preparación lista",
+  en_incorporacion: "En incorporación",
+  conciliacion_pendiente: "Pendiente de conciliación",
+  incorporada: "Incorporada",
+  mezcla_pendiente_evaluacion: "Mezcla pendiente de evaluación",
+  mezcla_registrada: "Mezcla registrada",
+  control_posterior: "En control posterior",
+  retenida: "Retenida para evaluación",
+  continuacion_autorizada: "Continuación autorizada",
+  cerrada: "Cerrada",
 };
 
 export interface Digitacion {
@@ -190,6 +211,154 @@ export interface BaseOrden {
   perfil: string;
 }
 
+/** Pantalla 3 (y 13 con prefijo «MP»): plan, tomas, entregas y recepciones. */
+export interface MuestreoDos {
+  via: "valvula" | "alturas" | "";
+  /** Checks de la toma en curso (se reinician al entregar). */
+  checks: Record<string, boolean>;
+  muestras: MuestraDos[];
+  entregas: EntregaMuestras[];
+  recepciones: RecepcionMuestras[];
+  /** Prefijo de los códigos (M por omisión; MP en el control posterior). */
+  prefijo?: string;
+}
+
+/** Hecho registrado a una hora real (FechaHora) con quién y cuándo se guardó. */
+export interface HechoHora {
+  hora: FechaHora;
+  por: FirmaHecho;
+  /** ISO: hora en que se guardó. */
+  fecha: string;
+}
+
+// ─────────────────────────────────────────
+// Pantalla 10 · Pesaje y preparación del corrector (actividades 15 y 16)
+// ─────────────────────────────────────────
+/** Un pesaje del ácido (un pesaje fuera de tolerancia se conserva y se pesa de nuevo). */
+export interface PesajeAcido {
+  id: string;
+  /** Peso real del ácido en g. */
+  gramos: string;
+  balanza: string;
+  checks: Record<string, boolean>;
+  hora: FechaHora;
+  por: FirmaHecho;
+  fecha: string;
+  /** «Pesaje revisado»: otra persona confirma lectura, unidad y tolerancia. */
+  revision: Digitacion | null;
+}
+
+export interface PreparacionCorrector {
+  pesajes: PesajeAcido[];
+  /** Densidad medida por Laboratorio (kg/L), solo para ver litros. */
+  densidad: { valor: string; por: FirmaHecho; fecha: string } | null;
+  /** Peso real de mosto de preparación (kg). */
+  mostoKg: string;
+  recipiente: string;
+  checks: Record<string, boolean>;
+  lista: Digitacion | null;
+}
+
+// ─────────────────────────────────────────
+// Pantalla 11 · Incorporación (actividad 17)
+// ─────────────────────────────────────────
+export type UnidadInterrupcion = "acido_g" | "preparacion_kg";
+
+export interface InterrupcionDos {
+  id: string;
+  hora: FechaHora;
+  motivo: string;
+  /** Unidad de las cantidades (nunca se mezclan g de ácido con kg de preparación). */
+  unidad: UnidadInterrupcion;
+  /** Cantidad incorporada conocida hasta la interrupción. */
+  conocida: string;
+  remanente: string;
+  perdida: string;
+  incierta: boolean;
+  evidencia: string;
+  /** Incidencia de Dosificación creada con la interrupción. */
+  incidenciaId: string;
+  reanudacion: HechoHora | null;
+  por: FirmaHecho;
+  fecha: string;
+}
+
+export interface ConciliacionDos {
+  /** g de ácido incorporados (conciliados). */
+  gramos: string;
+  /** Sin interrupciones: igual al peso real revisado. */
+  automatica: boolean;
+  motivo: string;
+  /** Disposición de cada interrupción o pérdida (por id). */
+  disposiciones: Record<string, string>;
+  /** Firma de Enología (null si es automática). */
+  firma: FirmaRol | null;
+  /** Peso real del pesaje con que se concilió (si cambia, se concilia de nuevo). */
+  pesoBase: string;
+}
+
+export interface IncorporacionDos {
+  checks: Record<string, boolean>;
+  /** Operario y revisor comparan tanque, orden y rótulo (personas distintas). */
+  verificacion: { operario: Digitacion; revisor: Digitacion | null } | null;
+  inicio: HechoHora | null;
+  interrupciones: InterrupcionDos[];
+  fin: HechoHora | null;
+  conciliacion: ConciliacionDos | null;
+}
+
+// ─────────────────────────────────────────
+// Pantalla 12 · Mezcla (actividad 18)
+// ─────────────────────────────────────────
+export interface CicloMezcla {
+  id: string;
+  equipo: string;
+  inicio: HechoHora;
+  fin: HechoHora | null;
+  /** Ajustes reales si difieren de los establecidos ("" = los establecidos). */
+  ajustesReales: string;
+  /** ¿Hubo falla o desviación? */
+  falla: boolean | null;
+  descripcionFalla: string;
+  incidenciaId: string;
+  /** Instrucción de Enología para una mezcla adicional (después de una falla). */
+  instruccion: { texto: string; firma: FirmaRol } | null;
+}
+
+// ─────────────────────────────────────────
+// Pantalla 13 · Control posterior (actividad 19)
+// ─────────────────────────────────────────
+export type TipoContinuacion = "continuar" | "retener";
+
+export interface PosteriorDos {
+  /** null hasta «Generar muestras posteriores». */
+  muestreo: MuestreoDos | null;
+  analisis: AnalisisDos[];
+  evaluacionSolicitada: { incidenciaId: string; por: FirmaHecho; fecha: string } | null;
+  decision: { tipo: TipoContinuacion; motivo: string; siguienteControl: string; firma: FirmaRol } | null;
+}
+
+// ─────────────────────────────────────────
+// Pantalla 14 · Cierre (actividad 20)
+// ─────────────────────────────────────────
+export type DisposicionCierre = "sin_correccion" | "continuar" | "retenida";
+
+export interface FirmaCierre {
+  disposicion: DisposicionCierre;
+  siguienteEtapa: string;
+  motivo: string;
+  firma: FirmaRol;
+}
+
+export interface CierreDos {
+  checks: Record<string, boolean>;
+  /** Producción confirma la condición final. */
+  confirmacion: Digitacion | null;
+  firma: FirmaCierre | null;
+  /** Cierres anulados por una corrección posterior (se conservan). */
+  anulados: (FirmaCierre & { anuladoPor: string; fechaAnulacion: string })[];
+}
+
 export interface FichaDosificacion {
   version: 1;
   id: string;
@@ -216,14 +385,7 @@ export interface FichaDosificacion {
   /** Pantalla 2 (por id de ITEMS_PREPARACION). */
   preparacion: { items: Record<string, ItemPreparacion> };
   /** Pantalla 3. */
-  muestreo: {
-    via: "valvula" | "alturas" | "";
-    /** Checks de la toma en curso (se reinician al entregar). */
-    checks: Record<string, boolean>;
-    muestras: MuestraDos[];
-    entregas: EntregaMuestras[];
-    recepciones: RecepcionMuestras[];
-  };
+  muestreo: MuestreoDos;
   analisis: AnalisisDos[];
   decisiones: DecisionDos[];
   /** Pantalla 6 (uso de laboratorio). */
@@ -247,6 +409,20 @@ export interface FichaDosificacion {
     revision: { firma: FirmaRol; nota: string; base: BaseOrden } | null;
     autorizacion: { firma: FirmaRol; base: BaseOrden } | null;
   };
+  /** Pantalla 10. */
+  pesaje: PreparacionCorrector;
+  /** Pantalla 11. */
+  incorporacion: IncorporacionDos;
+  /** Pantalla 12. */
+  mezcla: { ciclos: CicloMezcla[] };
+  /** Pantalla 13. */
+  posterior: PosteriorDos;
+  /** Pantalla 14. */
+  cierre: CierreDos;
+  /** Correcciones de datos guardados (valor anterior y nuevo). */
+  enmiendas?: Enmienda[];
+  /** Operación anterior del tanque de la que nace esta (nueva intervención). */
+  vinculadaA?: { id: string; codigo: string };
   creadoEn: string;
   updatedAt: string;
   demo?: boolean;

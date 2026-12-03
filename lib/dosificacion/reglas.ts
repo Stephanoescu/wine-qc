@@ -14,15 +14,14 @@ import { redondear, validarNumero } from "@/lib/recepcion/validacion";
 import type { FirmaRol } from "@/lib/trituracion/tipos";
 import { aKg, masaGramos, mostoPreparacionKg } from "./calculo";
 import { dosisAlcanzadas } from "./ensayo";
-import { faltantesPantalla2, faltantesPantalla3 } from "./muestreo";
 import { PERFIL_DOSIFICACION, valorPerfil } from "./perfil";
 import { SUGERENCIAS, type ClaveSugerencia } from "./textos";
+import { CIERRE_VACIO, INCORPORACION_VACIA, PESAJE_VACIO, POSTERIOR_VACIO } from "./vacios";
 import type {
   AnalisisDos,
   BaseOrden,
   CandidataDos,
   DecisionDos,
-  EstadoDosificacion,
   FichaDosificacion,
   LoteOrigen,
   PuntoAnalisis,
@@ -62,6 +61,11 @@ export function fichaNueva(registradoPor: FirmaHecho, hoy: string, ahora: string
     candidatas: [],
     seleccion: null,
     orden: { loteProducto: "", envio: null, revision: null, autorizacion: null },
+    pesaje: structuredClone(PESAJE_VACIO),
+    incorporacion: structuredClone(INCORPORACION_VACIA),
+    mezcla: { ciclos: [] },
+    posterior: structuredClone(POSTERIOR_VACIO),
+    cierre: structuredClone(CIERRE_VACIO),
     creadoEn: "",
     updatedAt: ahora,
   };
@@ -375,40 +379,6 @@ export function autorizarOrden(f: FichaDosificacion, firma: FirmaRol): FichaDosi
 export function autorizacionVigente(f: FichaDosificacion): boolean {
   const a = f.orden.autorizacion;
   return !!a && revisionVigente(f) && cambiosDeBase(a.base, baseOrden(f)).length === 0;
-}
-
-// ─────────────────────────────────────────
-// Estado y navegación
-// ─────────────────────────────────────────
-export function estadoDerivado(f: FichaDosificacion): EstadoDosificacion {
-  if (autorizacionVigente(f)) return "orden_autorizada";
-  if (revisionVigente(f)) return "orden_revisada";
-  if (f.orden.envio) return "orden_en_revision";
-  if (f.seleccion) return "dosis_seleccionada";
-  const d = ultimaDecision(f);
-  if (d) return ({ sin_correccion: "sin_correccion", ensayo: "ensayo_autorizado", otro_tratamiento: "otro_tratamiento", pendiente: "evaluacion_pendiente" } as const)[d.tipo];
-  return f.analisis.length ? "en_analisis" : "borrador";
-}
-
-/** Pantallas «No aplica» por la ruta (Sin corrección: ensayo, preparación e incorporación). */
-export function pantallasNoAplica(f: FichaDosificacion): number[] {
-  return ultimaDecision(f)?.tipo === "sin_correccion" ? [6, 7, 8, 9, 10, 11, 12, 13] : [];
-}
-
-/** Última pantalla a la que se puede llegar con lo registrado. */
-export function pantallaMaxima(f: FichaDosificacion): number {
-  if (faltantesPantalla1(f).length) return 1;
-  if (faltantesPantalla2(f).length) return 2;
-  if (faltantesPantalla3(f).length) return 3;
-  if (faltantesAnalisis(f).length) return 4;
-  const d = ultimaDecision(f);
-  if (!d || d.tipo === "pendiente" || d.tipo === "otro_tratamiento") return 5;
-  if (d.tipo === "sin_correccion") return 14;
-  if (!f.solucion?.preparada) return 6;
-  if (!f.ensayo?.finalizado) return 7;
-  if (!f.seleccion) return 8;
-  if (!autorizacionVigente(f)) return 9;
-  return 10;
 }
 
 /** Con la orden enviada a revisión, las pantallas anteriores quedan de solo lectura. */

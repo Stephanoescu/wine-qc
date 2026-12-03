@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Container, ExternalLink, FileSearch, Link2, X } from "lucide-react";
 import { getCatalogo, getElemento } from "@/lib/catalogos/almacen";
 import { litros } from "@/lib/catalogos/reglas";
-import { adicionesAnteriores, operacionAbiertaDelTanque } from "@/lib/dosificacion/almacen";
+import { operacionAbiertaDelTanque } from "@/lib/dosificacion/almacen";
 import { PERFIL_DOSIFICACION } from "@/lib/dosificacion/perfil";
 import { lotesDelTanque } from "@/lib/dosificacion/reglas";
 import { NOMBRE_ESTADO_DOSIFICACION, type FichaDosificacion } from "@/lib/dosificacion/tipos";
@@ -19,6 +19,7 @@ import { formatear } from "@/lib/recepcion/validacion";
 import { Aviso, FormField, NumeroInput, SectionCard, SiNo, StyledInput, inputBaseClasses } from "@/components/recepcion/WizardUI";
 import { AvisoParametrosPorCompletar } from "@/components/operacion/Basicos";
 import { EtiquetaDemo } from "@/components/demo/EtiquetaDemo";
+import { HistorialAdiciones } from "./Comunes";
 import { GuiaDosificacion } from "./Guia";
 
 type Set = (fn: (f: FichaDosificacion) => FichaDosificacion) => void;
@@ -52,10 +53,8 @@ export function Pantalla1({ f, set }: { f: FichaDosificacion; set: Set }) {
   const abierta = i.tanqueId ? operacionAbiertaDelTanque(i.tanqueId, f.id) : null;
   const perfil = f.parametros.perfil;
   const aplicables = perfilesAplicables("dosificacion", { variedad: i.variedad, productoId: i.productoId, etapa: i.etapa }, getPerfiles(), fechaLocalHoy());
-  const [verAdiciones, setVerAdiciones] = useState(false);
   const [vincular, setVincular] = useState("");
   const vinculables = getLotes().filter((l): l is LoteV2 => !esLegacy(l) && !i.lotes.some((x) => x.loteId === l.id));
-  const anteriores = i.tanqueId ? adicionesAnteriores(i.tanqueId, f.id) : [];
 
   function elegirTanque(id: string) {
     const lotes = id ? lotesDelTanque(id, getMovimientos()) : [];
@@ -217,24 +216,7 @@ export function Pantalla1({ f, set }: { f: FichaDosificacion; set: Set }) {
             </div>
           </FormField>
         </div>
-        <div>
-          <button type="button" onClick={() => setVerAdiciones((x) => !x)} className="text-sm font-bold text-marine hover:underline">
-            {verAdiciones ? "Ocultar adiciones anteriores" : `Ver adiciones anteriores (${anteriores.length})`}
-          </button>
-          {verAdiciones && (
-            <ul className="mt-2 text-sm text-slate-700">
-              {anteriores.length ? (
-                anteriores.map((a) => (
-                  <li key={a.id}>
-                    {a.codigo} · {a.seleccion ? `${formatear(a.seleccion.dosisGL, 2, 2)} g/L` : "—"} · orden autorizada por {a.orden.autorizacion?.firma.nombre}
-                  </li>
-                ))
-              ) : (
-                <li className="text-slate-500">Sin adiciones registradas en este tanque.</li>
-              )}
-            </ul>
-          )}
-        </div>
+        <HistorialAdiciones f={f} />
       </div>
     </SectionCard>
   );

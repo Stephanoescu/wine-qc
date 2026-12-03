@@ -24,11 +24,8 @@ export const PANTALLAS_DOSIFICACION = [
   "Cierre y reporte",
 ] as const;
 
-/** Pantallas construidas (3a: 1, 4, 5, 8, 9; 3b: 2, 3, 6, 7). */
-export const PANTALLAS_CONSTRUIDAS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
-
-/** Sub-fase en la que llega cada pantalla pendiente. */
-export const SUBFASE_PENDIENTE: Record<number, string> = { 10: "3c", 11: "3c", 12: "3d", 13: "3d", 14: "3d" };
+/** Pantallas construidas (3a: 1, 4, 5, 8, 9; 3b: 2, 3, 6, 7; 3c: 10 a 14). */
+export const PANTALLAS_CONSTRUIDAS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] as const;
 
 export const MOMENTOS_DOSIFICACION = PANTALLAS_DOSIFICACION.map((p, i) => `${String(i + 1).padStart(2, "0")} · ${p}`);
 
@@ -40,6 +37,7 @@ export const TIPOS_INCIDENCIA_DOSIFICACION = [
   "Pesaje o preparación",
   "Interrupción de la incorporación",
   "Mezcla",
+  "Resultado posterior fuera de objetivo",
   "Acceso o seguridad",
   "Otro",
 ] as const;
@@ -54,7 +52,7 @@ export const GRUPOS_PREPARACION: Record<GrupoPreparacion, { titulo: string; cuan
   puesto: { titulo: "Condición del puesto", cuando: "Producción la confirma antes del muestreo (actividad 1.4)" },
   muestreo: { titulo: "Muestreo y análisis", cuando: "Se exige para continuar al muestreo" },
   ensayo: { titulo: "Ensayo de laboratorio", cuando: "Se habilita cuando Enología autoriza el ensayo; se exige antes de «Solución preparada»" },
-  pesaje: { titulo: "Pesaje, incorporación y mezcla", cuando: "Se exige antes del pesaje (sub-fase 3c)" },
+  pesaje: { titulo: "Pesaje, incorporación y mezcla", cuando: "Se habilita con la orden autorizada; se exige antes del pesaje (pantalla 10)" },
 };
 
 /** Quién confirma (clave de ACCIONES en permisos). */
@@ -121,6 +119,36 @@ export const PASOS_PREPARACION_SOLUCION = [
   "Complete a 100 mL de volumen final y mezcle. Rotule concentración, lote, fecha, responsable y vigencia.",
 ];
 
+// ─────────────────────────────────────────
+// Pantallas 10 a 14 (actividades 15 a 20)
+// ─────────────────────────────────────────
+export const CHECKS_PESAJE = [
+  { id: "productoLote", texto: "Producto y lote verificados con la orden" },
+  { id: "balanzaTarada", texto: "Balanza tarada (cero con el recipiente vacío)" },
+] as const;
+
+export const CHECKS_PREPARACION_CORRECTOR = [
+  { id: "mismoTanque", texto: "Mosto del mismo tanque (vuelve al tanque y forma parte del volumen tratado)" },
+  { id: "disolucionCompleta", texto: "Disolución completa según el criterio de la receta" },
+  { id: "rotulada", texto: "Preparación rotulada: tanque, contenido, operación y cantidad de ácido" },
+] as const;
+
+export const CHECKS_INCORPORACION = [
+  { id: "tanqueCoincide", texto: "Tanque físico coincide con la orden" },
+  { id: "preparacionCoincide", texto: "Preparación coincide con la orden (rótulo)" },
+  { id: "puntoConexiones", texto: "Punto y conexiones verificados (condición de inicio)" },
+] as const;
+
+export const CHECKS_CIERRE = [
+  { id: "equipoSeguro", texto: "Equipo y acceso en condición segura (venteo requerido mantenido)" },
+  { id: "tanqueIdentificado", texto: "Tanque identificado con su estado" },
+  { id: "utilesSobrantes", texto: "Útiles a limpieza, envase del ácido cerrado y sobrantes identificados" },
+  { id: "registrosCompletos", texto: "Registros completos bajo el código de operación" },
+] as const;
+
+export const NOTA_MEZCLA = "Terminar el tiempo de mezcla no vuelve homogéneo ni conforme el tanque: lo confirma el control posterior.";
+export const NOTA_CIERRE = "La conformidad de esta etapa no constituye por sí sola una autorización de embotellado. El control de maceración no sustituye la liberación del vino terminado.";
+
 export interface GuiaActividad {
   titulo: string;
   subtitulo: string;
@@ -131,7 +159,7 @@ export interface GuiaActividad {
 }
 
 /** «Ver cómo hacerlo» de las pantallas construidas (texto del procedimiento). */
-export type PantallaGuia = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export type PantallaGuia = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
 export const GUIA_DOSIFICACION: Record<PantallaGuia, GuiaActividad> = {
   1: {
     titulo: "Abrir Dosificación e identificar el tanque",
@@ -248,6 +276,74 @@ export const GUIA_DOSIFICACION: Record<PantallaGuia, GuiaActividad> = {
     ],
     criterio: "m: gramos de producto; d: g/L; V: litros de mosto como base aprobada. No sustituir por la capacidad del tanque ni por el volumen de sólidos. Ejemplo de cálculo condicionado: 0,75 g/L × 1 500 L = 1 125 g = 1,125 kg (no autoriza esa dosis).",
     registro: "Orden de Dosificación firmada. Si cambia el tanque, volumen, etapa, producto o cantidad, se revisa la orden. No completar por iniciativa del operario una instrucción incompleta.",
+  },
+  10: {
+    titulo: "Pesar el ácido y preparar el corrector",
+    subtitulo: "Pesaje revisado y preparación con mosto del mismo tanque.",
+    actividad: "Actividades 15 y 16 · tabla 7.2",
+    pasos: [
+      "Compare envase y Orden de Dosificación: nombre, presentación, lote y vigencia.",
+      "Coloque el recipiente vacío en la balanza y tare.",
+      "Añada hasta la cantidad autorizada. El revisor confirma lectura, unidad y tolerancia de Parámetros de Dosificación.",
+      "Registre la masa real. Si sobra polvo, retírelo a otro recipiente identificado antes de disolver.",
+      "Consulte la ficha real y la receta de Parámetros de Dosificación. Si adopta la receta IOC para su producto, pese 10 kg de mosto del mismo tanque por cada 1 kg de ácido.",
+      "Incorpore el ácido de forma controlada al mosto y mezcle hasta cumplir el criterio de disolución. Rotule tanque, contenido, operación y cantidad de ácido.",
+    ],
+    criterio: "Balanza apta y producto coincidente con el ensayo. La relación IOC es por peso, no una igualdad de kg y L: 0,500 kg → 5,000 kg; 1,000 kg → 10,000 kg; 1,125 kg → 11,250 kg. Si requiere litros, Laboratorio mide la densidad: litros = kg de mosto ÷ densidad en kg/L; sin ese dato no se igualan kg a litros.",
+    registro: "Orden de Dosificación: peso, balanza, operario, revisor, masas reales y receta. Ante duda, separe el material y aclare antes de preparar; no compense un error después de incorporar. El mosto retirado para disolver vuelve al mismo tanque. No se incorpora la solución acuosa ni las pruebas de laboratorio.",
+  },
+  11: {
+    titulo: "Incorporar la preparación una vez",
+    subtitulo: "Al tanque identificado, con la secuencia y el ritmo de la orden.",
+    actividad: "Actividad 17",
+    pasos: [
+      "Operario y revisor comparan tanque, orden y rótulo de preparación.",
+      "Producción confirma punto, conexiones y condición de inicio de Parámetros de Dosificación.",
+      "Incorpore con la secuencia y ritmo escritos en Orden de Dosificación.",
+      "Registre inicio, fin, remanentes, pérdidas y enjuagues autorizados.",
+      "Ante interrupción, detenga y conserve lo pendiente identificado.",
+    ],
+    criterio: "Ruta correcta y cantidad trazable. No repetir la preparación completa para compensar una interrupción o una pérdida desconocida.",
+    registro: "Orden de Dosificación e Incidencias de Dosificación si hay incidencia. Informe qué cantidad se conoce y cuál es incierta. Enología decide lo pendiente después de conciliar los registros.",
+  },
+  12: {
+    titulo: "Ejecutar la mezcla aprobada",
+    subtitulo: "Equipo, ciclo y ajustes de Parámetros de Dosificación.",
+    actividad: "Actividad 18",
+    pasos: [
+      "Producción utiliza el equipo apto para el mosto y sus sólidos.",
+      "Ejecute el ciclo y los ajustes establecidos en Parámetros de Dosificación.",
+      "Registre equipo, inicio, fin y parámetros reales.",
+      "Si falla, pare con el mando previsto y deje el lote pendiente de mezcla y evaluación.",
+    ],
+    criterio: "El tiempo se valida para el tanque y la matriz. No asignar un tiempo universal ni dar por homogéneo solo porque el equipo funcionó.",
+    registro: "Orden de Dosificación: mezcla real. Ante falla, informe a Producción y Enología y use Incidencias de Dosificación. La mezcla adicional requiere instrucción definida.",
+  },
+  13: {
+    titulo: "Evaluar el resultado",
+    subtitulo: "Muestras posteriores por el plan aprobado; pH y AT frente a los objetivos.",
+    actividad: "Actividad 19 · sección 8.2",
+    pasos: [
+      "En el momento indicado en Parámetros de Dosificación, tome las muestras posteriores por el plan aprobado.",
+      "Si se verifica uniformidad por puntos, analícelos separados.",
+      "Laboratorio informa pH y AT con los mismos métodos, unidades y punto final.",
+      "Enología revisa resultados, homogeneidad, cantidad e incidencias y firma la continuación o retención.",
+    ],
+    criterio: "pH y AT cumplen sus objetivos de etapa y la homogeneidad cumple el criterio escrito en Parámetros de Dosificación. Conservar ambos informes. El control de maceración no sustituye la liberación del vino terminado.",
+    registro: "Orden de Dosificación: muestras, resultados, informe y próximo control durante fermentación. Si no cumple, use Incidencias de Dosificación y evalúe antes de una nueva intervención: falla de mezcla o resultado fuera de objetivo → mantener el lote pendiente; Producción y Laboratorio revisan ejecución y homogeneidad con Enología.",
+  },
+  14: {
+    titulo: "Cerrar equipos, materiales y registro",
+    subtitulo: "Cantidades conciliadas y siguiente operación firmada.",
+    actividad: "Actividad 20",
+    pasos: [
+      "Deje el equipo seguro y mantenga el venteo requerido.",
+      "Identifique el tanque y su estado.",
+      "Lleve los útiles a limpieza, cierre el envase del ácido y mantenga identificados los sobrantes hasta su disposición.",
+      "Archive los Parámetros de Dosificación vigentes, la ficha de la operación, el ensayo, la orden y las incidencias del módulo Dosificación bajo el código de operación.",
+    ],
+    criterio: "Cantidades conciliadas y siguiente operación firmada. La conformidad de esta etapa no constituye por sí sola una autorización de embotellado.",
+    registro: "Orden de Dosificación: cierre y firmas. No cerrar con dosis incierta, informe posterior pendiente o incidencia sin resolver.",
   },
 };
 

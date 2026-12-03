@@ -37,7 +37,7 @@ function exigirRol(por: FirmaHecho, permitidos: readonly RolUsuario[]) {
 // ─────────────────────────────────────────
 // Pantalla 2
 // ─────────────────────────────────────────
-/** «si»: se exige ahora · «en_espera»: hasta que Enología autorice el ensayo · «posterior»: sub-fase 3c. */
+/** «si»: se exige ahora · «en_espera»: hasta que Enología autorice el ensayo · «posterior»: hasta la orden autorizada. */
 export type AplicaGrupo = "si" | "no_aplica" | "en_espera" | "posterior";
 
 export function aplicaGrupo(f: FichaDosificacion, g: GrupoPreparacion): AplicaGrupo {
@@ -45,11 +45,12 @@ export function aplicaGrupo(f: FichaDosificacion, g: GrupoPreparacion): AplicaGr
   const d = decision(f);
   if (d === "sin_correccion" || d === "otro_tratamiento") return "no_aplica";
   if (g === "ensayo") return d === "ensayo" ? "si" : "en_espera";
-  return "posterior";
+  return d === "ensayo" && f.orden.autorizacion ? "si" : "posterior";
 }
 
 /** Grupo cerrado: ya se usó en la etapa siguiente (tomas registradas o solución preparada). */
 export function grupoCerrado(f: FichaDosificacion, g: GrupoPreparacion): string | null {
+  if (g === "pesaje" && f.pesaje?.pesajes.length) return "Con el pesaje registrado, este grupo queda cerrado";
   if (f.orden.envio && g !== "pesaje") return "Con la orden enviada a revisión, queda de solo lectura";
   if ((g === "puesto" || g === "muestreo") && f.muestreo.muestras.length) return "Con tomas registradas, este grupo queda cerrado";
   if (g === "ensayo" && f.solucion?.preparada) return "Con la solución preparada, este grupo queda cerrado";
@@ -187,12 +188,12 @@ export function muestrasValidas(f: FichaDosificacion): MuestraDos[] {
   return f.muestreo.muestras.filter((m) => estadoMuestra(f, m) === "valida");
 }
 
-/** Código: DOS-0002-M1… por la posición en el plan; la repetición agrega -R1, -R2… */
+/** Código: DOS-0002-M1… (MP1… en el control posterior) por la posición en el plan; la repetición agrega -R1, -R2… */
 export function codigoToma(f: FichaDosificacion, punto: PuntoMuestra): string {
   const previas = f.muestreo.muestras.filter((m) => m.punto === punto);
   if (previas.length) return `${previas[0].codigo}-R${previas.length}`;
   const k = Math.max(0, puntosPlan(f).indexOf(punto)) + 1;
-  return `${f.codigo}-M${k}`;
+  return `${f.codigo}-${f.muestreo.prefijo ?? "M"}${k}`;
 }
 
 export interface DatosToma {

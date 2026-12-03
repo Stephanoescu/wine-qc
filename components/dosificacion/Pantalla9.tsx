@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { BadgeCheck, Calculator, Send } from "lucide-react";
+import { ArrowRight, BadgeCheck, Calculator, Send } from "lucide-react";
 import { getElemento } from "@/lib/catalogos/almacen";
 import { ACCIONES, motivoSinRol, puede } from "@/lib/config/permisos";
 import { useActuando, usuarioRegistro } from "@/lib/demo/usuarios";
@@ -17,10 +17,13 @@ import {
   revisarCalculo,
   revisionVigente,
 } from "@/lib/dosificacion/reglas";
-import { NOTA_CALCULO } from "@/lib/dosificacion/textos";
+import { NOMBRE_DISPOSICION, cierreDe } from "@/lib/dosificacion/cierre";
+import { pesajeDe } from "@/lib/dosificacion/ejecucion";
+import { estadoDerivado, pantallaMaxima } from "@/lib/dosificacion/flujo";
+import { NOTA_CALCULO, PANTALLAS_DOSIFICACION } from "@/lib/dosificacion/textos";
 import { volumenAcumuladoUl } from "@/lib/dosificacion/calculo";
 import { lecturaDelEnsayo } from "@/lib/dosificacion/ensayo";
-import type { FichaDosificacion } from "@/lib/dosificacion/tipos";
+import { NOMBRE_ESTADO_DOSIFICACION, type FichaDosificacion } from "@/lib/dosificacion/tipos";
 import { textoFechaHora } from "@/lib/maceracion/tiempo";
 import { faltantesPerfil } from "@/lib/operacion/perfiles";
 import { formatear } from "@/lib/recepcion/validacion";
@@ -28,13 +31,24 @@ import { CampoFirma, SIN_FIRMA, aFirmaRol, deFirma } from "@/components/lote/Cam
 import { AvisoParametrosPorCompletar } from "@/components/operacion/Basicos";
 import { Caja, Grilla, localDeISO } from "@/components/operacion/Datos";
 import { Aviso, FormField, SectionCard, StyledInput } from "@/components/recepcion/WizardUI";
+import { HistorialAdiciones } from "./Comunes";
 import { GuiaDosificacion } from "./Guia";
 
 const g = (x: number | null) => (x === null ? "—" : `${formatear(x, 3, 0)} g`);
 const kg = (x: number | null) => (x === null ? "—" : `${formatear(x, 3, 3)} kg`);
 const L = (x: number | null) => (x === null ? "—" : `${formatear(x, 2, 0)} L`);
 
-export function Pantalla9({ f, set, guardarFicha }: { f: FichaDosificacion; set: (fn: (x: FichaDosificacion) => FichaDosificacion) => void; guardarFicha: (x: FichaDosificacion) => boolean }) {
+export function Pantalla9({
+  f,
+  set,
+  guardarFicha,
+  onIr,
+}: {
+  f: FichaDosificacion;
+  set: (fn: (x: FichaDosificacion) => FichaDosificacion) => void;
+  guardarFicha: (x: FichaDosificacion) => boolean;
+  onIr?: (n: number) => void;
+}) {
   const actuando = useActuando();
   const c = calculoOrden(f);
   const p = f.parametros.perfil;
@@ -190,13 +204,43 @@ export function Pantalla9({ f, set, guardarFicha }: { f: FichaDosificacion; set:
             </Grilla>
             {!revisada && <Revision f={f} onRevisar={(firma, nota) => ejecutar(() => revisarCalculo(f, { firma, nota }))} />}
             {revisada && !autorizada && <Autorizacion onAutorizar={(firma) => ejecutar(() => autorizarOrden(f, firma))} />}
-            {autorizada && <Aviso tono="ok" titulo="Orden autorizada: continúa con el pesaje y la preparación (pantalla 10, sub-fase 3c)." />}
+            {autorizada && <AvisoEjecucion f={f} onIr={onIr} />}
           </div>
         )}
         {error && <Aviso tono="error" titulo={error} />}
       </div>
     </SectionCard>
   );
+}
+
+/** Aviso de la orden autorizada según el estado actual de la operación (no siempre «continúa con el pesaje»). */
+function AvisoEjecucion({ f, onIr }: { f: FichaDosificacion; onIr?: (n: number) => void }) {
+  const cierre = cierreDe(f).firma;
+  const max = pantallaMaxima(f);
+  const enlace = (n: number, texto: string) =>
+    onIr && (
+      <button type="button" onClick={() => onIr(n)} className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-marine underline underline-offset-2">
+        {texto} <ArrowRight className="w-4 h-4" />
+      </button>
+    );
+  if (cierre) {
+    return (
+      <Aviso tono="ok" titulo={`Orden ejecutada y operación cerrada · ${NOMBRE_DISPOSICION[cierre.disposicion]}`}>
+        Cierre firmado por {cierre.firma.nombre} ({cierre.firma.rol}) · {textoFechaHora(localDeISO(cierre.firma.fecha))}. Siguiente etapa: {cierre.siguienteEtapa}.
+        <span className="block">{enlace(14, "Ver el cierre (pantalla 14)")}</span>
+      </Aviso>
+    );
+  }
+  if (pesajeDe(f).pesajes.length > 0 || max > 10) {
+    const est = estadoDerivado(f);
+    return (
+      <Aviso tono="info" titulo={`Orden en ejecución · ${est === "orden_autorizada" ? "pesaje en curso" : NOMBRE_ESTADO_DOSIFICACION[est]}`}>
+        La operación sigue en la pantalla {max} · {PANTALLAS_DOSIFICACION[max - 1]}.
+        <span className="block">{enlace(max, `Ir a la pantalla ${max}`)}</span>
+      </Aviso>
+    );
+  }
+  return <Aviso tono="ok" titulo="Orden autorizada: continúa con el pesaje y la preparación (pantalla 10)." />;
 }
 
 function Revision({ f, onRevisar }: { f: FichaDosificacion; onRevisar: (firma: ReturnType<typeof aFirmaRol>, nota: string) => void }) {
@@ -211,6 +255,7 @@ function Revision({ f, onRevisar }: { f: FichaDosificacion; onRevisar: (firma: R
         <input type="checkbox" checked={comprobado} onChange={(e) => (setComprobado(e.target.checked), setFirma(SIN_FIRMA))} className="mt-1 w-4 h-4 accent-marine" />
         Comprobé dosis, unidades, volumen, masa ({formatear(c.gramos, 3, 0)} g) e historial de adiciones del tanque.
       </label>
+      <HistorialAdiciones f={f} />
       <FormField label="Nota de la revisión">
         <StyledInput value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Opcional" />
       </FormField>

@@ -93,7 +93,7 @@ export function Pantalla4({ f, guardarFicha, bloqueada }: { f: FichaDosificacion
   );
 }
 
-function FilaAnalisis({ a, vigente }: { a: AnalisisDos; vigente: boolean }) {
+export function FilaAnalisis({ a, vigente }: { a: AnalisisDos; vigente: boolean }) {
   return (
     <tr className={vigente ? "" : "text-slate-400 line-through decoration-slate-300"}>
       <td className="px-3 py-2">
@@ -125,9 +125,10 @@ function FilaAnalisis({ a, vigente }: { a: AnalisisDos; vigente: boolean }) {
 
 const VACIO = { muestra: "", punto: "Trabajo" as PuntoAnalisis, ph: "", at: "", temperatura: "", metodo: "", puntoFinal: "", informe: "", resultado: "valido" as const, repiteDe: "" };
 
-function FormularioAnalisis({ f, guardarFicha }: { f: FichaDosificacion; guardarFicha: (x: FichaDosificacion) => boolean }) {
+export function FormularioAnalisis({ f, guardarFicha, puntos = PUNTOS, posterior = false }: { f: FichaDosificacion; guardarFicha: (x: FichaDosificacion) => boolean; puntos?: PuntoAnalisis[]; posterior?: boolean }) {
   const metodoPerfil = f.parametros.perfil?.valores.metodoAT ?? "";
-  const [d, setD] = useState<Omit<AnalisisDos, "id" | "registro" | "resultado" | "repiteDe"> & { resultado: AnalisisDos["resultado"]; repiteDe: string }>({ ...VACIO, metodo: metodoPerfil });
+  const VACIO_F = { ...VACIO, punto: puntos[0] ?? VACIO.punto, metodo: metodoPerfil };
+  const [d, setD] = useState<Omit<AnalisisDos, "id" | "registro" | "resultado" | "repiteDe"> & { resultado: AnalisisDos["resultado"]; repiteDe: string }>(VACIO_F);
   const [error, setError] = useState<string | null>(null);
   const set = (c: Partial<typeof d>) => setD((x) => ({ ...x, ...c }));
   const falta = faltantesAnalisisFila(d);
@@ -139,7 +140,7 @@ function FormularioAnalisis({ f, guardarFicha }: { f: FichaDosificacion; guardar
     try {
       const x = agregarAnalisis(f, { ...d, ...(d.repiteDe ? { repiteDe: d.repiteDe } : { repiteDe: undefined }) }, usuarioRegistro(), new Date().toISOString());
       if (guardarFicha(x)) {
-        setD({ ...VACIO, metodo: metodoPerfil });
+        setD(VACIO_F);
         setError(null);
       }
     } catch (e) {
@@ -149,12 +150,12 @@ function FormularioAnalisis({ f, guardarFicha }: { f: FichaDosificacion; guardar
 
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-slate-200 p-3 sm:p-4">
-      <p className="text-sm font-bold text-marine-light">Registrar resultado (Laboratorio)</p>
+      <p className="text-sm font-bold text-marine-light">{posterior ? "Registrar resultado posterior (Laboratorio, mismos métodos)" : "Registrar resultado (Laboratorio)"}</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
         <FormField label="Muestra" required>
           <div className="flex flex-col gap-1">
             <StyledInput
-              list="muestras-dos"
+              list={posterior ? "muestras-dos-post" : "muestras-dos"}
               aria-label="Muestra"
               value={d.muestra}
               onChange={(e) => {
@@ -164,8 +165,10 @@ function FormularioAnalisis({ f, guardarFicha }: { f: FichaDosificacion; guardar
               }}
               placeholder="Código de muestra"
             />
-            <span className="text-xs font-medium text-slate-500">{muestras.length ? `Recibidas válidas: ${muestras.join(", ")}; la muestra de trabajo usa su propio código` : "Sin muestras válidas recibidas (pantalla 3)"}</span>
-            <datalist id="muestras-dos">
+            <span className="text-xs font-medium text-slate-500">
+              {muestras.length ? `Recibidas válidas: ${muestras.join(", ")}${posterior ? "" : "; la muestra de trabajo usa su propio código"}` : posterior ? "Sin muestras posteriores válidas recibidas" : "Sin muestras válidas recibidas (pantalla 3)"}
+            </span>
+            <datalist id={posterior ? "muestras-dos-post" : "muestras-dos"}>
               {muestras.map((m) => (
                 <option key={m} value={m} />
               ))}
@@ -174,7 +177,7 @@ function FormularioAnalisis({ f, guardarFicha }: { f: FichaDosificacion; guardar
         </FormField>
         <FormField label="Punto" required>
           <select aria-label="Punto" value={d.punto} onChange={(e) => set({ punto: e.target.value as PuntoAnalisis })} className={`${inputBaseClasses} py-2!`}>
-            {PUNTOS.map((p) => (
+            {puntos.map((p) => (
               <option key={p} value={p}>
                 {p === "Trabajo" ? "Muestra de trabajo" : p}
               </option>

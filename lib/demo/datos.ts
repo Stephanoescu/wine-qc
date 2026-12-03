@@ -327,7 +327,7 @@ export function cargarDatosDemo(ahora = new Date().toISOString()): Resultado & {
   const perfilDos = perfilDosificacionDemo(ahora, sumarMinutos(`${hoy}T12:00`, -7 * 24 * 60).slice(0, 10));
   if (fallo) dosificaciones = "omitidas (falló la trituración DEMO)";
   else if (perfilDos !== "omitido") {
-    const r = dosificacionesDemo({ inicio0001: inicioDos1, inicio0002: sumarMinutos(inicioC, 60), lote0001: lotes[6], lote0002: lotes[5] });
+    const r = dosificacionesDemo({ inicio0001: inicioDos1, inicio0002: sumarMinutos(inicioC, 60), inicio0003: sumarMinutos(inicioB, 60), lote0001: lotes[6], lote0002: lotes[5], lote0003: lotes[4] });
     dosificaciones = r.ok ? `PD-001 ${perfilDos === "creado" ? "creado" : "ya estaba"}; ${r.creadas} operación(es) creada(s)` : r.error;
   }
   // Trasiego (Fase 4, pantallas clave)

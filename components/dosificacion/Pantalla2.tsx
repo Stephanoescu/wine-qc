@@ -24,7 +24,7 @@ function Estado({ aplica, faltan, total }: { aplica: AplicaGrupo; faltan: number
         : faltan === 0
           ? ["bg-emerald-50 text-emerald-800 border-emerald-200", "Completo"]
           : aplica === "posterior"
-            ? ["bg-slate-50 text-slate-600 border-slate-200", `${total - faltan} / ${total} · se exige en 3c`]
+            ? ["bg-slate-50 text-slate-600 border-slate-200", `${total - faltan} / ${total} · se exige antes del pesaje`]
             : ["bg-amber-50 text-amber-900 border-amber-200", `Pendiente ${total - faltan} / ${total}`];
   return <span className={`shrink-0 text-[11px] font-black uppercase px-2 py-0.5 rounded border ${cls}`}>{txt}</span>;
 }

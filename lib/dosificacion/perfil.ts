@@ -47,7 +47,9 @@ export const PERFIL_DOSIFICACION: DefinicionPerfil = {
     { clave: "receta", etiqueta: "Receta real y criterio de disolución", tipo: "texto", requerido: true },
     { clave: "incorporacion", etiqueta: "Equipo, punto y ritmo de incorporación", tipo: "texto", requerido: true },
     { clave: "mezcla", etiqueta: "Ciclo y parámetros de mezcla", tipo: "texto", requerido: true },
+    { clave: "tiempoMezclaMin", etiqueta: "Tiempo de mezcla establecido", tipo: "minutos", unidad: "min", requerido: true, min: 1, ayuda: "Validado para el tanque y la matriz; no es un tiempo universal" },
     { clave: "controlPosterior", etiqueta: "Momento del control posterior y seguimiento", tipo: "texto", requerido: true },
+    { clave: "esperaControlMin", etiqueta: "Espera entre el fin de la mezcla y el control posterior", tipo: "minutos", unidad: "min", requerido: true, ayuda: "La app muestra a qué hora tocan las muestras posteriores" },
   ],
   validar: (v) => {
     const e: string[] = [];

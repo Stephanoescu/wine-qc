@@ -13,6 +13,7 @@ import { AvisoParametrosPorCompletar } from "@/components/operacion/Basicos";
 import { Caja, Grilla, localDeISO } from "@/components/operacion/Datos";
 import { textoFechaHora } from "@/lib/maceracion/tiempo";
 import { Aviso, FormField, SectionCard, StyledInput } from "@/components/recepcion/WizardUI";
+import { HistorialAdiciones } from "./Comunes";
 import { GuiaDosificacion } from "./Guia";
 
 const n = (t: string | undefined) => validarNumero(t ?? "", {}).valor;
@@ -73,6 +74,7 @@ export function Pantalla5({ f, guardarFicha, bloqueada }: { f: FichaDosificacion
         <p className="text-xs text-slate-500">
           Valores del perfil guardado en la operación ({f.parametros.perfil ? `${f.parametros.perfil.codigo} v${f.parametros.perfil.version}` : "sin perfil"}). Ningún pH por sí solo genera gramos de ácido.
         </p>
+        <HistorialAdiciones f={f} />
 
         {ultima && (
           <div className="flex flex-col gap-3">

@@ -5,8 +5,12 @@ import { useRouter } from "next/navigation";
 import { AlertOctagon } from "lucide-react";
 import { getElemento } from "@/lib/catalogos/almacen";
 import { guardarDosificacion } from "@/lib/dosificacion/almacen";
-import { autorizacionVigente, bloqueadaPorOrden, estadoDerivado, faltantesAnalisis, faltantesPantalla1, pantallaMaxima, pantallasNoAplica, ultimaDecision } from "@/lib/dosificacion/reglas";
-import { MOMENTOS_DOSIFICACION, PANTALLAS_CONSTRUIDAS, PANTALLAS_DOSIFICACION, SUBFASE_PENDIENTE, TIPOS_INCIDENCIA_DOSIFICACION, TITULO_DOSIFICACION } from "@/lib/dosificacion/textos";
+import { autorizacionVigente, bloqueadaPorOrden, faltantesAnalisis, faltantesPantalla1, ultimaDecision } from "@/lib/dosificacion/reglas";
+import { estadoDerivado, pantallaMaxima, pantallasNoAplica } from "@/lib/dosificacion/flujo";
+import { faltantesPantalla10, faltantesPantalla11, faltantesPantalla12 } from "@/lib/dosificacion/ejecucion";
+import { faltantesCierre, faltantesPantalla13 } from "@/lib/dosificacion/cierre";
+import { MOMENTOS_DOSIFICACION, PANTALLAS_DOSIFICACION, TIPOS_INCIDENCIA_DOSIFICACION, TITULO_DOSIFICACION } from "@/lib/dosificacion/textos";
+import { incidenciasDe } from "@/lib/operacion/incidencias";
 import { NOMBRE_ESTADO_DOSIFICACION, type FichaDosificacion } from "@/lib/dosificacion/tipos";
 import { EncabezadoPagina } from "@/components/comun/EncabezadoPagina";
 import { PantallaOperacion } from "@/components/operacion/PantallaOperacion";
@@ -25,10 +29,13 @@ import { Pantalla7 } from "./Pantalla7";
 import { Pantalla5 } from "./Pantalla5";
 import { Pantalla8 } from "./Pantalla8";
 import { Pantalla9 } from "./Pantalla9";
-import { PantallaProximamente } from "./Proximamente";
+import { Pantalla10 } from "./Pantalla10";
+import { Pantalla11 } from "./Pantalla11";
+import { Pantalla12 } from "./Pantalla12";
+import { Pantalla13 } from "./Pantalla13";
+import { Pantalla14 } from "./Pantalla14";
+import { PantallaNoAplica } from "./Proximamente";
 import { ResumenDosificacion } from "./Resumen";
-
-const construida = (n: number) => (PANTALLAS_CONSTRUIDAS as readonly number[]).includes(n);
 
 export function AsistenteDosificacion({ inicial }: { inicial: FichaDosificacion }) {
   const router = useRouter();
@@ -78,9 +85,17 @@ export function AsistenteDosificacion({ inicial }: { inicial: FichaDosificacion 
   const faltantes =
     p === 1
       ? faltantesPantalla1(f)
-      : !construida(p) && p === maxima
-        ? [`Pantalla en construcción (sub-fase ${SUBFASE_PENDIENTE[p]}): una operación nueva continúa desde aquí cuando esté lista`]
-        : p === 2
+      : p === 10
+        ? faltantesPantalla10(f)
+        : p === 11
+          ? faltantesPantalla11(f)
+          : p === 12
+            ? faltantesPantalla12(f)
+            : p === 13
+              ? faltantesPantalla13(f)
+              : p === 14
+                ? faltantesCierre(f, incidenciasDe("dosificacion", f.id))
+                : p === 2
           ? faltantesPantalla2(f)
           : p === 3
             ? faltantesPantalla3(f)
@@ -105,6 +120,7 @@ export function AsistenteDosificacion({ inicial }: { inicial: FichaDosificacion 
       <main className="flex-1 max-w-3xl lg:max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
         {f.demo && <EtiquetaDemo de={f} />}
         {error && <Aviso tono="error" titulo={error} />}
+        {f.vinculadaA && <Aviso tono="info" titulo={`Nueva intervención vinculada a ${f.vinculadaA.codigo} (retenida para evaluación)`} />}
         <PantallaOperacion
           tanque={tanque}
           codigo={f.codigo || "Sin guardar"}
@@ -132,9 +148,14 @@ export function AsistenteDosificacion({ inicial }: { inicial: FichaDosificacion 
           {p === 6 && !noAplica.includes(p) && <Pantalla6 f={f} set={set} guardarFicha={guardar} bloqueada={bloqueada} />}
           {p === 7 && !noAplica.includes(p) && <Pantalla7 f={f} guardarFicha={guardar} bloqueada={bloqueada} />}
           {p === 8 && !noAplica.includes(p) && <Pantalla8 f={f} guardarFicha={guardar} bloqueada={bloqueada} />}
-          {p === 9 && !noAplica.includes(p) && <Pantalla9 f={f} set={set} guardarFicha={guardar} />}
-          {(!construida(p) || noAplica.includes(p)) && <PantallaProximamente n={p} noAplica={noAplica.includes(p)} />}
-          {bloqueada && [1, 2, 3, 4, 5, 6, 7, 8].includes(p) && <p className="text-xs font-medium text-slate-500">Con la orden enviada a revisión, las pantallas anteriores quedan de solo lectura{p === 2 ? " (salvo el grupo de pesaje y mezcla, que se exige en la 3c)" : ""}.</p>}
+          {p === 9 && !noAplica.includes(p) && <Pantalla9 f={f} set={set} guardarFicha={guardar} onIr={irA} />}
+          {p === 10 && !noAplica.includes(p) && <Pantalla10 f={f} set={set} guardarFicha={guardar} />}
+          {p === 11 && !noAplica.includes(p) && <Pantalla11 f={f} set={set} guardarFicha={guardar} />}
+          {p === 12 && !noAplica.includes(p) && <Pantalla12 f={f} guardarFicha={guardar} onIr={irA} />}
+          {p === 13 && !noAplica.includes(p) && <Pantalla13 f={f} set={set} guardarFicha={guardar} />}
+          {p === 14 && <Pantalla14 f={f} set={set} guardarFicha={guardar} />}
+          {noAplica.includes(p) && <PantallaNoAplica n={p} />}
+          {bloqueada && [1, 2, 3, 4, 5, 6, 7, 8].includes(p) && <p className="text-xs font-medium text-slate-500">Con la orden enviada a revisión, las pantallas anteriores quedan de solo lectura{p === 2 ? " (salvo el grupo de pesaje y mezcla, que se exige antes del pesaje)" : ""}.</p>}
         </PantallaOperacion>
 
         {f.codigo && (

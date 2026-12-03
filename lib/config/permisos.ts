@@ -50,6 +50,11 @@ export const FIRMAS = {
   dosSeleccion: { etiqueta: "Selección confirmada por (Enología)", roles: ["Enología"] },
   dosRevision: { etiqueta: "Cálculo revisado por (Calidad)", roles: ["Calidad"] },
   dosAutorizacion: { etiqueta: "Orden autorizada por (Enología)", roles: ["Enología"] },
+  // 3c
+  dosConciliacion: { etiqueta: "Evaluación y conciliación (Enología)", roles: ["Enología"] },
+  dosInstruccionMezcla: { etiqueta: "Instrucción de mezcla adicional (Enología)", roles: ["Enología"] },
+  dosContinuacion: { etiqueta: "Decisión de Enología", roles: ["Enología"] },
+  dosCierre: { etiqueta: "Cierre firmado por (Enología)", roles: ["Enología"] },
   // Trasiego (Fase 4)
   traEvaluacion: { etiqueta: "Revisor (Calidad)", roles: ["Calidad"] },
 } as const satisfies Record<string, ReglaFirma>;
@@ -89,6 +94,16 @@ export const ACCIONES = {
   analisisDos: ["Laboratorio"],
   candidatasDos: ["Laboratorio"],
   enviarRevisionDos: ["Enología", "Laboratorio"],
+  // 3c: pesaje e incorporación (operario o Producción), revisión por otra persona
+  // (Producción o Calidad), densidad (Laboratorio), mezcla y cierre (Producción)
+  pesajeDos: OPERARIO_PRODUCCION,
+  revisionPesajeDos: ["Producción/Planta", "Calidad"],
+  densidadDos: ["Laboratorio"],
+  incorporacionDos: OPERARIO_PRODUCCION,
+  revisionIncorporacionDos: ["Producción/Planta", "Calidad"],
+  mezclaDos: PRODUCCION,
+  cierreDos: PRODUCCION,
+  enmendarDos: CALIDAD_ENOLOGIA,
   // Trasiego (Fase 4)
   operarTrasiego: OPERARIO_PRODUCCION,
   avTrasiego: ["Calidad", "Laboratorio"],

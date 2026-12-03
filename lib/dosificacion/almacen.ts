@@ -5,6 +5,7 @@ import { escribirLista, leerLista, tieneId, type Resultado } from "@/lib/almacen
 import { nuevoId } from "@/lib/recepcion/borrador";
 import { CHECKS_SOLUCION, ITEMS_PREPARACION } from "./textos";
 import type { Digitacion, FichaDosificacion } from "./tipos";
+import { CIERRE_VACIO, INCORPORACION_VACIA, PESAJE_VACIO, POSTERIOR_VACIO } from "./vacios";
 
 export const CLAVE_DOSIFICACIONES = "wine_qc_dosificaciones";
 
@@ -49,6 +50,12 @@ export function normalizarFicha(f: FichaDosificacion): FichaDosificacion {
     const preparada = !!x.solucion.preparada;
     x = { ...x, solucion: { ...x.solucion, checks: preparada ? Object.fromEntries(CHECKS_SOLUCION.map((c) => [c.id, true])) : {}, concentracionDistinta: preparada ? false : null } };
   }
+  // Antes de la 3c: pantallas 10–14 vacías.
+  if (!x.pesaje) x = { ...x, pesaje: structuredClone(PESAJE_VACIO) };
+  if (!x.incorporacion) x = { ...x, incorporacion: structuredClone(INCORPORACION_VACIA) };
+  if (!x.mezcla) x = { ...x, mezcla: { ciclos: [] } };
+  if (!x.posterior) x = { ...x, posterior: structuredClone(POSTERIOR_VACIO) };
+  if (!x.cierre) x = { ...x, cierre: structuredClone(CIERRE_VACIO) };
   return x;
 }
 
@@ -66,9 +73,9 @@ export function siguienteCodigoDosificacion(todas: FichaDosificacion[] = getDosi
   return `DOS-${String(n).padStart(4, "0")}`;
 }
 
-/** Operación abierta del mismo tanque (sin orden autorizada ni decisión de cierre), para continuarla. */
+/** Operación abierta del mismo tanque (sin cierre firmado ni desvío a otro tratamiento), para continuarla. */
 export function operacionAbiertaDelTanque(tanqueId: string, exceptoId?: string, todas: FichaDosificacion[] = getDosificaciones()): FichaDosificacion | null {
-  const cerrada = (f: FichaDosificacion) => f.estado === "orden_autorizada" || f.estado === "sin_correccion" || f.estado === "otro_tratamiento";
+  const cerrada = (f: FichaDosificacion) => !!f.cierre?.firma || f.estado === "otro_tratamiento";
   return todas.find((f) => f.id !== exceptoId && f.identificacion.tanqueId === tanqueId && !cerrada(f)) ?? null;
 }
 
@@ -84,9 +91,4 @@ export function guardarDosificacion(f: FichaDosificacion, ahora: string): Result
 
 export function reemplazarDosificaciones(l: FichaDosificacion[]): Resultado {
   return escribirLista(CLAVE_DOSIFICACIONES, l);
-}
-
-/** Operaciones anteriores del tanque con orden autorizada (historial de adiciones, hasta la sub-fase 3c). */
-export function adicionesAnteriores(tanqueId: string, exceptoId: string, todas: FichaDosificacion[] = getDosificaciones()): FichaDosificacion[] {
-  return todas.filter((f) => f.id !== exceptoId && f.identificacion.tanqueId === tanqueId && f.orden.autorizacion);
 }
